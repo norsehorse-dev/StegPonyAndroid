@@ -23,7 +23,7 @@ bash scripts/build-core.sh
 ./gradlew :app:assembleDebug
 ```
 
-`scripts/build-core.sh` cross-compiles StegPonyCore's `stegpony-ffi` crate for arm64-v8a and x86_64 with the Rust toolchain StegPonyCore pins, and generates the Kotlin bindings into the `:core` module. It uses `STEGPONY_CORE` if set, then a sibling checkout at `../StegPonyCore`, then the submodule. Gradle runs it on its own when its outputs are missing; after changing the core, run it again.
+`scripts/build-core.sh` cross-compiles StegPonyCore's `stegpony-ffi` crate for arm64-v8a, armeabi-v7a and x86_64 with the Rust toolchain StegPonyCore pins, and generates the Kotlin bindings into the `:core` module. It uses `STEGPONY_CORE` if set, then a sibling checkout at `../StegPonyCore`, then the submodule. Gradle runs it on its own when its outputs are missing; after changing the core, run it again.
 
 ## License
 

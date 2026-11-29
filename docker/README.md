@@ -10,7 +10,8 @@ emulation on Apple Silicon, give Docker 12 GB of memory: with less, the kernel
 kills Gradle part way through ("daemon disappeared unexpectedly").
 
 Build the image once, and again whenever `ndkVersion` in `gradle.properties`,
-the Rust version StegPonyCore pins, or the cargo-ndk version changes:
+the Rust version StegPonyCore pins, the cargo-ndk version, or the set of ABIs
+in `scripts/build-core.sh` changes:
 
 ```
 cd ~/Apps/StegPonyAndroid

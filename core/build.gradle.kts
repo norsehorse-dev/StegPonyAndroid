@@ -39,10 +39,13 @@ val cargoBinDir: String =
 val buildCore = tasks.register<Exec>("buildCore") {
     workingDir = rootProject.projectDir
     commandLine("bash", "scripts/build-core.sh")
-    val soFile = file("src/main/jniLibs/arm64-v8a/libstegpony_ffi.so")
+    // One library per ABI the app ships. A checkout built before an ABI was
+    // added has the others already, so each one is checked.
+    val soFiles = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        .map { file("src/main/jniLibs/$it/libstegpony_ffi.so") }
     val bindings = file("src/main/kotlin/uniffi/stegpony_ffi/stegpony_ffi.kt")
-    outputs.files(soFile, bindings)
-    onlyIf { !soFile.exists() || !bindings.exists() }
+    outputs.files(soFiles + bindings)
+    onlyIf { soFiles.any { !it.exists() } || !bindings.exists() }
     // Resolved at execution time, so configuring the project never needs the
     // SDK location.
     val ndkVersionProp = providers.gradleProperty("ndkVersion")

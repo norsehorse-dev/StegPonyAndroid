@@ -34,7 +34,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
       | sh -s -- -y --default-toolchain ${RUST_VERSION} --profile minimal \
            --component rustfmt --component clippy
-RUN rustup target add aarch64-linux-android x86_64-linux-android
+RUN rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 RUN cargo install cargo-ndk@${CARGO_NDK_VERSION} --locked
 
 # If this download starts failing, https://developer.android.com/studio#command-tools

@@ -48,15 +48,15 @@ echo "StegPonyCore: $CORE ($(git -C "$CORE" rev-parse --short HEAD 2>/dev/null |
 
 # Inside the core so rustup uses the toolchain its rust-toolchain.toml pins.
 pushd "$CORE" >/dev/null
-rustup target add aarch64-linux-android x86_64-linux-android
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 
 # Fixed paths in panic locations instead of this machine's checkout and home
 # directory, and 16 KB page alignment for current Android devices.
 export RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384 --remap-path-prefix=$CORE=/stegpony-core --remap-path-prefix=$HOME=/home${RUSTFLAGS:+ $RUSTFLAGS}"
 
 JNI_OUT="$REPO/core/src/main/jniLibs"
-echo "Cross-compiling stegpony-ffi for arm64-v8a and x86_64"
-cargo ndk --platform 26 -t arm64-v8a -t x86_64 -o "$JNI_OUT" \
+echo "Cross-compiling stegpony-ffi for arm64-v8a, armeabi-v7a and x86_64"
+cargo ndk --platform 26 -t arm64-v8a -t armeabi-v7a -t x86_64 -o "$JNI_OUT" \
   build --release --locked -p stegpony-ffi
 
 # uniffi-bindgen reads the interface from metadata sections in the library. The
@@ -77,5 +77,6 @@ rm -rf "$BINDINGS_OUT"
 
 echo "Done:"
 echo "  $JNI_OUT/arm64-v8a/libstegpony_ffi.so"
+echo "  $JNI_OUT/armeabi-v7a/libstegpony_ffi.so"
 echo "  $JNI_OUT/x86_64/libstegpony_ffi.so"
 echo "  $KOTLIN_OUT/uniffi/stegpony_ffi/stegpony_ffi.kt"

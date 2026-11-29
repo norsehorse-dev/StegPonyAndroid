@@ -26,13 +26,13 @@ android {
         applicationId = "com.stegpony.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.3.1"
+        versionCode = 12
+        versionName = "1.3.2-rc1"
 
         ndk {
-            // The core is built for these two ABIs only (scripts/build-core.sh);
+            // The core is built for these three ABIs only (scripts/build-core.sh);
             // keep every native library in the APK to the same set.
-            abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
+            abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64"))
         }
     }
 
