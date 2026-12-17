@@ -40,6 +40,7 @@ object PgponyContract {
     const val EXTRA_REQUEST_ASCII_ARMOR = "ascii_armor"
     const val EXTRA_ORIGINAL_FILENAME = "original_filename"
     const val RESULT_METADATA = "metadata"
+    const val RESULT_SIGNATURE = "signature"
 
     /**
      * The most a message read from PGPony may be, encrypted or decrypted.

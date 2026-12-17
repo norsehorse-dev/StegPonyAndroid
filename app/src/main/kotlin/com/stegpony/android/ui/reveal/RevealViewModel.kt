@@ -16,22 +16,26 @@ import com.stegpony.android.card.HardwareKey
 import com.stegpony.android.card.OpenPgpCardSession
 import com.stegpony.android.io.Files
 import com.stegpony.android.io.PickedFile
+import com.stegpony.android.keys.DuplicateKeyException
 import com.stegpony.android.keys.Keyring
 import com.stegpony.android.R
 import com.stegpony.android.pgpony.AgreedKeyDevice
 import com.stegpony.android.pgpony.PgponyBatch
 import com.stegpony.android.pgpony.PgponyClient
 import com.stegpony.android.pgpony.PgponyContract
+import com.stegpony.android.pgpony.KeyPick
 import com.stegpony.android.pgpony.PgponyDeclined
 import com.stegpony.android.pgpony.PgponyException
 import com.stegpony.android.pgpony.PgponyKey
 import com.stegpony.android.pgpony.PgponyKeys
 import com.stegpony.android.pgpony.PgponyOpenPgp
+import com.stegpony.android.pgpony.PgponySignature
 import com.stegpony.android.pgpony.PgponyText
 import com.stegpony.android.pgpony.PgponyReply
 import com.stegpony.android.pgpony.pgponyErrorMessage
 import com.stegpony.android.pgpony.RecordingKeyDevice
 import com.stegpony.android.ui.common.errorMessage
+import com.stegpony.android.ui.keys.KeysViewModel
 import androidx.compose.ui.graphics.ImageBitmap
 import com.stegpony.android.ui.common.Previews
 import android.webkit.MimeTypeMap
@@ -200,6 +204,7 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun finish(found: Payload?) {
         passphrase = ""
+        signature = null
         when (found) {
             null -> outcome = RevealOutcome.NothingFound
             is Payload.OpenPgp -> decryptWithPgpony(
@@ -214,6 +219,10 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
 
     /** What is shown if PGPony doesn't decrypt: the message as it was found. */
     private var undecrypted: Payload? = null
+
+    /** What PGPony reported about the signature on the message now shown; null when it was not signed. */
+    var signature by mutableStateOf<PgponySignature?>(null)
+        private set
 
     /** A PGPony screen the decrypt is waiting on. */
     private var pgponyAnswer: CompletableDeferred<Intent?>? = null
@@ -242,6 +251,7 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         undecrypted = otherwise
+        signature = null
         pgponyStep = PgponyStep.Looking
         pgponyJob = viewModelScope.launch {
             // Whatever goes wrong, the message that was found is not lost: it
@@ -256,6 +266,7 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
                 val plain = PgponyOpenPgp.decrypt(app, message, ::showPgpony)
                 undecrypted = null
                 endPgpony()
+                signature = plain.signature
                 outcome = RevealOutcome.Found(decrypted(plain.data, plain.filename))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -265,6 +276,48 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
                 giveUp(pgponyErrorMessage(context, e))
             } catch (e: Throwable) {
                 giveUp(errorMessage(context, e))
+            }
+        }
+    }
+
+    /**
+     * Adds one of the user's keys from PGPony's key list and looks again.
+     * Offered when nothing was found and no PGPony key is saved: a message
+     * hidden for an OpenPGP key is only found once its fingerprint is known.
+     */
+    fun addPgponyKey() {
+        if (blocked) return
+        errorText = null
+        pgponyStep = PgponyStep.Connecting
+        pgponyJob = viewModelScope.launch {
+            try {
+                when (val pick = PgponyOpenPgp.pickKey(getApplication<Application>(), ::showPgpony)) {
+                    is KeyPick.Picked -> {
+                        val name = pick.key.userId.takeIf { it.isNotBlank() }?.let { KeysViewModel.displayName(it) }
+                            ?: context.getString(R.string.pgp_key_label)
+                        try {
+                            Keyring.addPgpony(context, name, pick.key.fingerprint)
+                        } catch (e: DuplicateKeyException) {
+                            // Already saved: looking again is still what was asked for.
+                        }
+                        endPgpony()
+                        outcome = null
+                        reveal()
+                    }
+                    KeyPick.None -> endPgpony(context.getString(R.string.pgpony_pick_none))
+                    KeyPick.Several -> endPgpony(context.getString(R.string.pgpony_pick_one))
+                    KeyPick.TooOld -> endPgpony(context.getString(R.string.pgpony_too_old_pick))
+                    KeyPick.NotGiven -> endPgpony(context.getString(R.string.pgpony_key_not_given))
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: PgponyDeclined) {
+                // PGPony's screen was closed: the user changed their mind.
+                endPgpony()
+            } catch (e: PgponyException) {
+                endPgpony(pgponyErrorMessage(context, e))
+            } catch (e: Throwable) {
+                endPgpony(errorMessage(context, e))
             }
         }
     }
@@ -624,6 +677,7 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
     fun close() {
         outcome = null
         errorText = null
+        signature = null
         if (source == RevealSource.Text) pastedText = ""
         Files.clearShared(context, Files.AREA_REVEAL)
     }

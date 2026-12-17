@@ -437,4 +437,14 @@
     <string name="add_pgpony_key">Add a key from PGPony</string>
     <string name="pgpony_key_added">Key added.</string>
     <string name="delete_pgpony_key_body">Reveal will no longer look for messages hidden for this key. The key stays in PGPony.</string>
+    <string name="reveal_add_pgpony_about">If this was hidden for a key you keep in PGPony, add that key and StegPony will look again.</string>
+    <string name="signature_verified">Signed by %1$s. The signature is good and the key is verified in PGPony.</string>
+    <string name="signature_unverified">Signed by %1$s. The signature is good, but the key isn\'t verified in PGPony.</string>
+    <string name="signature_key_missing">Signed, but PGPony doesn\'t have the signer\'s key, so the signature wasn\'t checked.</string>
+    <string name="signature_invalid">The signature is not valid. The message may have been changed, or may not be from who it says.</string>
+    <string name="signature_revoked">Signed by %1$s, but that key has been revoked.</string>
+    <string name="signature_expired">Signed by %1$s, but that key has expired.</string>
+    <string name="signature_not_accepted">Signed, but PGPony does not accept the signature.</string>
+    <string name="help_pgpony_message_title">Messages PGPony encrypts</string>
+    <string name="help_pgpony_message_body">With \"A key in PGPony\" on the key step, PGPony (4.8.1 or newer) encrypts the message for a key you pick there and StegPony hides the result. It works for any key PGPony can encrypt to, including RSA and post-quantum keys, and there is no passphrase to share.\n\nTo open one, add your own key under Keys, in \"Keys in PGPony\". StegPony keeps only its fingerprint. On Reveal, leave the passphrase empty: StegPony finds the message and PGPony decrypts it, asking for the key\'s passphrase or hardware key as it usually does. If the message was signed, what PGPony found about the signature is shown above it.\n\nThe limit is stronger than for a public key: where the message sits depends only on the key\'s fingerprint, which is public. Anyone who has that public key can tell for certain that an image holds a message for it, and can take the encrypted message out. They can\'t read it. If people who know the key must not be able to tell, use a passphrase. A decoy can\'t be added to a message PGPony encrypts.</string>
 </resources>

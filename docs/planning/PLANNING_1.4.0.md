@@ -149,16 +149,27 @@ field empty, a file as the message, and a cover that is too small all passed:
 - Keys: a "Keys in PGPony" section to add and remove entries.
 - The core gained `pgp_user_ids`, so a picked key of any kind has a name.
 
+Added after the first device checks (16 December 2026), decided the same day:
+
+- Reveal: when nothing is found, PGPony is installed and no PGPony key is
+  saved, the page offers "Add a key from PGPony" and looks again once one is
+  added.
+- PGPony's signature result is shown above a decrypted message: good from a
+  verified key, good from an unverified key, signer's key missing, not valid,
+  revoked, expired. A result code this build does not know is never shown as
+  good.
+- Help has a section on messages PGPony encrypts, with the limit in plain
+  words. StegPonyCore's SECURITY.md says the same.
+
 Not in this build:
 
 - No decoy beside a PGPony message. The decoy section is left out for that
   choice. A decoy has to fill the same size class as a 2 KB OpenPGP message,
   which the short-decoy rules were not written for.
-- PGPony's signature result is not shown.
-- The offer to add a PGPony key from the Reveal page. Keys are added on the
-  Keys page.
 - Strings are English only.
-- Help and SECURITY.md text.
+
+The tester's build is a signed APK sent directly. No release candidate goes
+to GitHub: F-Droid would pick the tag up.
 
 ## Size
 

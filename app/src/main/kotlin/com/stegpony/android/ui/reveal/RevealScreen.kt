@@ -26,12 +26,15 @@ import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -56,6 +59,8 @@ import com.stegpony.android.R
 import com.stegpony.android.io.Files
 import com.stegpony.android.keys.Keyring
 import com.stegpony.android.keys.KeyringState
+import com.stegpony.android.pgpony.PgponySignature
+import com.stegpony.android.pgpony.SignatureStatus
 import com.stegpony.android.ui.card.HardwareKeyDialog
 import com.stegpony.android.ui.card.canUseHardwareKeys
 import com.stegpony.android.ui.common.Clipboard
@@ -69,6 +74,7 @@ import com.stegpony.android.ui.common.ScreenTitle
 import com.stegpony.android.ui.common.SecureScreenEffect
 import com.stegpony.android.ui.common.Section
 import com.stegpony.android.ui.common.SectionHeader
+import com.stegpony.android.ui.common.StatusText
 import com.stegpony.android.ui.common.VerdictPanel
 import com.stegpony.android.ui.common.errorMessage
 import kotlinx.coroutines.Dispatchers
@@ -97,8 +103,9 @@ private fun LookPage(vm: RevealViewModel, nothingFound: Boolean) {
     ScreenTitle(stringResource(R.string.tab_reveal))
     val context = LocalContext.current
     // Your own keys and the keys known to live in PGPony: all are tried when no passphrase is typed.
-    val myKeyCount = (Keyring.state.collectAsState().value as? KeyringState.Ready)?.keys
-        ?.let { it.softwareKeys.size + it.pgpony.size } ?: 0
+    val savedKeys = (Keyring.state.collectAsState().value as? KeyringState.Ready)?.keys
+    val pgponyKeyCount = savedKeys?.pgpony?.size ?: 0
+    val myKeyCount = (savedKeys?.softwareKeys?.size ?: 0) + pgponyKeyCount
     val hardwareKeysUsable = remember(context) { canUseHardwareKeys(context) }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(vm::open)
@@ -262,6 +269,26 @@ private fun LookPage(vm: RevealViewModel, nothingFound: Boolean) {
                 color = MaterialTheme.colorScheme.onSurface,
                 icon = Icons.Outlined.SearchOff,
             )
+            // A message hidden for an OpenPGP key is only found once that key's
+            // fingerprint is saved, and nothing else on this page says so.
+            if (pgponyInstalled && pgponyKeyCount == 0) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(R.string.reveal_add_pgpony_about),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        shape = ControlShape,
+                        onClick = vm::addPgponyKey,
+                        enabled = !vm.blocked,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
+                        Text(stringResource(R.string.add_pgpony_key), Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
         }
         vm.errorText?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -334,6 +361,28 @@ private fun LookPage(vm: RevealViewModel, nothingFound: Boolean) {
     }
 }
 
+/** What PGPony reported about the signature on a message it decrypted. */
+@Composable
+private fun SignatureNote(signature: PgponySignature) {
+    val text = when (signature.status) {
+        SignatureStatus.Verified -> stringResource(R.string.signature_verified, signature.signer)
+        SignatureStatus.Unverified -> stringResource(R.string.signature_unverified, signature.signer)
+        SignatureStatus.KeyMissing -> stringResource(R.string.signature_key_missing)
+        SignatureStatus.Invalid -> stringResource(R.string.signature_invalid)
+        SignatureStatus.Revoked -> stringResource(R.string.signature_revoked, signature.signer)
+        SignatureStatus.Expired -> stringResource(R.string.signature_expired, signature.signer)
+        SignatureStatus.NotAccepted -> stringResource(R.string.signature_not_accepted)
+    }
+    when (signature.status) {
+        SignatureStatus.Verified ->
+            StatusText(text, MaterialTheme.colorScheme.primary, Icons.Outlined.Verified)
+        SignatureStatus.Unverified, SignatureStatus.KeyMissing ->
+            StatusText(text, MaterialTheme.colorScheme.onSurfaceVariant, Icons.Outlined.Info)
+        SignatureStatus.Invalid, SignatureStatus.Revoked, SignatureStatus.Expired, SignatureStatus.NotAccepted ->
+            StatusText(text, MaterialTheme.colorScheme.error, Icons.Outlined.ErrorOutline)
+    }
+}
+
 /** A small spinner beside what is being done. */
 @Composable
 private fun Working(label: String) {
@@ -364,6 +413,7 @@ private fun FoundPage(vm: RevealViewModel, payload: Payload) {
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
+        vm.signature?.let { SignatureNote(it) }
         when (payload) {
             is Payload.Text -> {
                 Panel {

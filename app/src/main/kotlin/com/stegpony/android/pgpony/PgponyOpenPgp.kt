@@ -10,6 +10,7 @@ import java.nio.charset.CodingErrorAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.openintents.openpgp.OpenPgpMetadata
+import org.openintents.openpgp.OpenPgpSignatureResult
 import uniffi.stegpony_ffi.StegException
 import uniffi.stegpony_ffi.pgpPrimaryFingerprint
 import uniffi.stegpony_ffi.pgpUserIds
@@ -54,8 +55,61 @@ sealed interface KeyPick {
     data object NotGiven : KeyPick
 }
 
-/** What PGPony decrypted, and the file name the message carried, when it carried one. */
-class PgponyPlaintext(val data: ByteArray, val filename: String?)
+/** How PGPony graded the signature on a message it decrypted. */
+enum class SignatureStatus {
+    /** Good, from a key the user has verified in PGPony. */
+    Verified,
+
+    /** Good, from a key PGPony holds but the user has not verified. */
+    Unverified,
+
+    /** PGPony has no key to check it with. */
+    KeyMissing,
+
+    /** It does not match the message. */
+    Invalid,
+
+    /** Made by a key that has been revoked. */
+    Revoked,
+
+    /** Made by a key that has expired. */
+    Expired,
+
+    /** Anything else PGPony does not accept. */
+    NotAccepted,
+}
+
+/** A signature as PGPony reported it. [signer] is the key's name, or its key id, or empty. */
+data class PgponySignature(val status: SignatureStatus, val signer: String) {
+    companion object {
+        /**
+         * Reads an OpenPGP API signature result: its code, the signer's
+         * primary User ID and the signing key id. Null when the message was
+         * not signed. A code this build does not know is not treated as good.
+         */
+        fun of(result: Int, userId: String?, keyId: Long): PgponySignature? {
+            val status = when (result) {
+                OpenPgpSignatureResult.RESULT_NO_SIGNATURE -> return null
+                OpenPgpSignatureResult.RESULT_VALID_KEY_CONFIRMED -> SignatureStatus.Verified
+                OpenPgpSignatureResult.RESULT_VALID_KEY_UNCONFIRMED -> SignatureStatus.Unverified
+                OpenPgpSignatureResult.RESULT_KEY_MISSING -> SignatureStatus.KeyMissing
+                OpenPgpSignatureResult.RESULT_INVALID_SIGNATURE -> SignatureStatus.Invalid
+                OpenPgpSignatureResult.RESULT_INVALID_KEY_REVOKED -> SignatureStatus.Revoked
+                OpenPgpSignatureResult.RESULT_INVALID_KEY_EXPIRED -> SignatureStatus.Expired
+                else -> SignatureStatus.NotAccepted
+            }
+            val name = userId.orEmpty().let { id -> id.substringBefore(" <").trim().ifEmpty { id.trim() } }
+            val signer = name.ifEmpty { if (keyId != 0L) "%016X".format(keyId) else "" }
+            return PgponySignature(status, signer)
+        }
+    }
+}
+
+/**
+ * What PGPony decrypted, the file name the message carried, when it carried
+ * one, and the signature on it, when it was signed.
+ */
+class PgponyPlaintext(val data: ByteArray, val filename: String?, val signature: PgponySignature? = null)
 
 /**
  * Whole OpenPGP operations done by PGPony over its provider: pick a public
@@ -166,7 +220,8 @@ object PgponyOpenPgp {
         repeat(MAX_ROUNDS) {
             val (reply, plaintext) = PgponyClient.exchange(context, request, message)
             when (reply) {
-                is PgponyReply.Success -> return PgponyPlaintext(plaintext, filenameOf(reply.data))
+                is PgponyReply.Success ->
+                    return PgponyPlaintext(plaintext, filenameOf(reply.data), signatureOf(reply.data))
                 is PgponyReply.NeedsUser -> show(reply.pending)?.let { request = it }
                 is PgponyReply.Error -> throw PgponyException.DecryptFailed()
             }
@@ -180,6 +235,14 @@ object PgponyOpenPgp {
             ?.takeIf { it.isNotBlank() && it != CONSOLE }
     } catch (e: RuntimeException) {
         // Metadata that can't be read costs the file name, not the message.
+        null
+    }
+
+    private fun signatureOf(reply: Intent): PgponySignature? = try {
+        IntentCompat.getParcelableExtra(reply, PgponyContract.RESULT_SIGNATURE, OpenPgpSignatureResult::class.java)
+            ?.let { PgponySignature.of(it.result, it.primaryUserId, it.keyId) }
+    } catch (e: RuntimeException) {
+        // A result that can't be read is shown as no signature, never as a good one.
         null
     }
 }
