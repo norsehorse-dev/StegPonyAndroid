@@ -9,6 +9,8 @@ fun pgponyErrorMessage(context: Context, e: PgponyException): String = when (e) 
     is PgponyException.TooOld -> context.getString(R.string.pgpony_too_old)
     is PgponyException.Unreachable -> context.getString(R.string.pgpony_unreachable)
     is PgponyException.BadReply -> context.getString(R.string.pgpony_bad_reply)
+    is PgponyException.EncryptFailed -> context.getString(R.string.pgpony_encrypt_failed)
+    is PgponyException.DecryptFailed -> context.getString(R.string.pgpony_decrypt_failed)
     is PgponyException.Refused -> when (e.reason) {
         PgponyContract.REASON_UNKNOWN_KEY,
         PgponyContract.REASON_UNSUPPORTED_KEY,

@@ -22,15 +22,20 @@ import com.stegpony.android.pgpony.AgreedKeyDevice
 import com.stegpony.android.pgpony.PgponyBatch
 import com.stegpony.android.pgpony.PgponyClient
 import com.stegpony.android.pgpony.PgponyContract
+import com.stegpony.android.pgpony.PgponyDeclined
 import com.stegpony.android.pgpony.PgponyException
 import com.stegpony.android.pgpony.PgponyKey
 import com.stegpony.android.pgpony.PgponyKeys
+import com.stegpony.android.pgpony.PgponyOpenPgp
+import com.stegpony.android.pgpony.PgponyText
 import com.stegpony.android.pgpony.PgponyReply
 import com.stegpony.android.pgpony.pgponyErrorMessage
 import com.stegpony.android.pgpony.RecordingKeyDevice
 import com.stegpony.android.ui.common.errorMessage
 import androidx.compose.ui.graphics.ImageBitmap
 import com.stegpony.android.ui.common.Previews
+import android.webkit.MimeTypeMap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -151,7 +156,10 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
         val fromText = source == RevealSource.Text
         if (!fromText && bytes == null) return
         val mine = Keyring.current.softwareKeys
-        if (!canReveal(mine.isNotEmpty())) return
+        // Keys that live in PGPony: a message hidden for one is found from its
+        // fingerprint, and PGPony decrypts what comes out.
+        val inPgpony = Keyring.current.pgpony
+        if (!canReveal(mine.isNotEmpty() || inPgpony.isNotEmpty())) return
         errorText = null
         outcome = null
         busy = true
@@ -166,7 +174,8 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
                     val secrets: List<RevealSecret> = when {
                         isSecretKey(typed) -> listOf(RevealSecret.Identity(identityKeyPair(typed.trim()).identity))
                         typed.isNotEmpty() -> listOf(RevealSecret.Passphrase(typed))
-                        else -> mine.map { RevealSecret.Identity(it.identity) }
+                        else -> mine.map { RevealSecret.Identity(it.identity) } +
+                            inPgpony.map { RevealSecret.PgpKey(it.fingerprint) }
                     }
                     if (fromText) {
                         revealText(text, secrets, emptyList()).payload
@@ -174,14 +183,115 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
                         revealImage(bytes!!, secrets, emptyList())
                     }
                 }
-                outcome = if (found != null) RevealOutcome.Found(found) else RevealOutcome.NothingFound
-                passphrase = ""
+                // Before the found message goes on to PGPony, which checks [blocked].
+                busy = false
+                finish(found)
             } catch (e: Throwable) {
                 errorText = errorMessage(context, e)
             } finally {
                 busy = false
             }
         }
+    }
+
+    /**
+     * What a reveal came to. An OpenPGP message (FORMAT.md, payload kind 3) is
+     * not shown as it is: PGPony decrypts it first.
+     */
+    private fun finish(found: Payload?) {
+        passphrase = ""
+        when (found) {
+            null -> outcome = RevealOutcome.NothingFound
+            is Payload.OpenPgp -> decryptWithPgpony(
+                found.data,
+                Payload.File(OPENPGP_FILE_NAME, OPENPGP_MIME, found.data),
+            )
+            else -> outcome = RevealOutcome.Found(found)
+        }
+    }
+
+    // ── A message PGPony encrypted ───────────────────────────────────────
+
+    /** What is shown if PGPony doesn't decrypt: the message as it was found. */
+    private var undecrypted: Payload? = null
+
+    /** A PGPony screen the decrypt is waiting on. */
+    private var pgponyAnswer: CompletableDeferred<Intent?>? = null
+
+    /** Whether revealed text is an armored OpenPGP message that PGPony could decrypt. */
+    fun canDecryptFound(context: Context): Boolean {
+        val text = ((outcome as? RevealOutcome.Found)?.payload as? Payload.Text)?.text ?: return false
+        return PgponyText.isArmoredMessage(text) && PgponyClient.isInstalled(context)
+    }
+
+    /** Decrypts revealed text that is an armored OpenPGP message, as hidden by hand before 1.4.0. */
+    fun decryptFound() {
+        val found = (outcome as? RevealOutcome.Found)?.payload as? Payload.Text ?: return
+        if (blocked) return
+        errorText = null
+        // Back to the Reveal page, which is where PGPony's screens are started from.
+        outcome = null
+        decryptWithPgpony(found.text.toByteArray(Charsets.UTF_8), found)
+    }
+
+    private fun decryptWithPgpony(message: ByteArray, otherwise: Payload) {
+        val app = getApplication<Application>()
+        if (!PgponyClient.isInstalled(app)) {
+            outcome = RevealOutcome.Found(otherwise)
+            errorText = context.getString(R.string.openpgp_needs_pgpony)
+            return
+        }
+        undecrypted = otherwise
+        pgponyStep = PgponyStep.Looking
+        pgponyJob = viewModelScope.launch {
+            // Whatever goes wrong, the message that was found is not lost: it
+            // is shown as it is, to save or to try again.
+            fun giveUp(why: String?) {
+                undecrypted = null
+                endPgpony()
+                outcome = RevealOutcome.Found(otherwise)
+                errorText = why
+            }
+            try {
+                val plain = PgponyOpenPgp.decrypt(app, message, ::showPgpony)
+                undecrypted = null
+                endPgpony()
+                outcome = RevealOutcome.Found(decrypted(plain.data, plain.filename))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: PgponyDeclined) {
+                giveUp(context.getString(R.string.openpgp_not_decrypted))
+            } catch (e: PgponyException) {
+                giveUp(pgponyErrorMessage(context, e))
+            } catch (e: Throwable) {
+                giveUp(errorMessage(context, e))
+            }
+        }
+    }
+
+    /** Hands a PGPony screen to the page and waits for its answer. */
+    private suspend fun showPgpony(pending: PendingIntent): Intent? {
+        val answer = CompletableDeferred<Intent?>()
+        pgponyAnswer = answer
+        pgponyStep = PgponyStep.Waiting
+        pgponyLaunch = pending
+        try {
+            return answer.await()
+        } finally {
+            pgponyAnswer = null
+            if (pgponyStep == PgponyStep.Waiting) pgponyStep = PgponyStep.Looking
+        }
+    }
+
+    /** What PGPony decrypted, as a message or a file. A file name in the message makes it a file. */
+    private fun decrypted(data: ByteArray, filename: String?): Payload {
+        if (filename != null) {
+            val extension = filename.substringAfterLast('.', "").lowercase()
+            val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: OCTET_STREAM
+            return Payload.File(filename, mime, data)
+        }
+        val text = PgponyText.strictUtf8(data)
+        return if (text != null) Payload.Text(text) else Payload.File(DECRYPTED_FILE_NAME, OCTET_STREAM, data)
     }
 
     /** Saves a revealed file to a document the user chose. */
@@ -239,8 +349,7 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
     fun cardResult(found: Payload?) {
         cardOperation = null
         errorText = null
-        outcome = if (found != null) RevealOutcome.Found(found) else RevealOutcome.NothingFound
-        passphrase = ""
+        finish(found)
     }
 
     // ── Reveal through PGPony ────────────────────────────────────────────
@@ -447,8 +556,7 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
             device.wipe()
         }
         endPgpony()
-        outcome = if (found != null) RevealOutcome.Found(found) else RevealOutcome.NothingFound
-        passphrase = ""
+        finish(found)
     }
 
     /** The page has started the screen in [pgponyLaunch]. */
@@ -458,6 +566,10 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The screen could not be started at all. */
     fun pgponyLaunchFailed() {
+        pgponyAnswer?.let {
+            it.completeExceptionally(PgponyException.Unreachable())
+            return
+        }
         endPgpony(context.getString(R.string.pgpony_unreachable))
     }
 
@@ -467,6 +579,10 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
      * the intent to call again, which the agree step checks for itself.
      */
     fun pgponyResult(resultCode: Int, data: Intent?) {
+        pgponyAnswer?.let {
+            if (resultCode == Activity.RESULT_OK) it.complete(data) else it.completeExceptionally(PgponyDeclined())
+            return
+        }
         val then = afterPgpony ?: return
         afterPgpony = null
         if (resultCode != Activity.RESULT_OK) {
@@ -480,6 +596,9 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelPgpony() {
         pgponyJob?.cancel()
         endPgpony()
+        // Stopped while PGPony was decrypting: show the message as it was found.
+        undecrypted?.let { outcome = RevealOutcome.Found(it) }
+        undecrypted = null
     }
 
     val hasImage: Boolean get() = imageBytes != null && !loading
@@ -493,6 +612,12 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         fun isSecretKey(text: String): Boolean = text.trim().startsWith("AGE-SECRET-KEY-1", ignoreCase = true)
+
+        /** The name an OpenPGP message is saved under when PGPony didn't decrypt it. */
+        const val OPENPGP_FILE_NAME = "message.pgp"
+        const val OPENPGP_MIME = "application/pgp-encrypted"
+        private const val DECRYPTED_FILE_NAME = "message"
+        private const val OCTET_STREAM = "application/octet-stream"
     }
 
     /** Forgets what was revealed. */

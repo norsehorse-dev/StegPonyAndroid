@@ -49,9 +49,23 @@ data class Contact(
     val createdAt: Long,
 )
 
+/**
+ * A key that lives in PGPony, known here by its primary fingerprint alone
+ * (1.4.0). A message hidden for an OpenPGP key is found from that fingerprint
+ * (FORMAT.md 3.4) and decrypted by PGPony, so no key material is kept.
+ */
+data class PgponyKeyEntry(
+    val id: String,
+    val name: String,
+    /** Primary fingerprint, upper-case hex. */
+    val fingerprint: String,
+    val createdAt: Long,
+)
+
 data class Keys(
     val mine: List<MyKey> = emptyList(),
     val contacts: List<Contact> = emptyList(),
+    val pgpony: List<PgponyKeyEntry> = emptyList(),
 ) {
     /** Your keys whose secret is on this phone. */
     val softwareKeys: List<MyKey> get() = mine.filter { it.source != KeySource.Hardware }
@@ -95,10 +109,21 @@ object KeyringJson {
                     .put("createdAt", c.createdAt),
             )
         }
+        val pgpony = JSONArray()
+        keys.pgpony.forEach { k ->
+            pgpony.put(
+                JSONObject()
+                    .put("id", k.id)
+                    .put("name", k.name)
+                    .put("fingerprint", k.fingerprint)
+                    .put("createdAt", k.createdAt),
+            )
+        }
         return JSONObject()
             .put("version", VERSION)
             .put("mine", mine)
             .put("contacts", contacts)
+            .put("pgpony", pgpony)
             .toString()
     }
 
@@ -132,7 +157,19 @@ object KeyringJson {
                 )
             }
         }
-        return Keys(mine, contacts)
+        // Absent in a keyring written before 1.4.0.
+        val pgpony = root.optJSONArray("pgpony")?.let { a ->
+            (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i)
+                PgponyKeyEntry(
+                    id = o.getString("id"),
+                    name = o.getString("name"),
+                    fingerprint = o.getString("fingerprint"),
+                    createdAt = o.getLong("createdAt"),
+                )
+            }
+        }.orEmpty()
+        return Keys(mine, contacts, pgpony)
     }
 
     private fun JSONObject.optStringOrNull(name: String): String? =
@@ -235,6 +272,16 @@ object Keyring {
                 contacts = keys.contacts + Contact(newId(), name, recipient, fingerprint, System.currentTimeMillis()),
             )
         }
+
+    suspend fun addPgpony(context: Context, name: String, fingerprint: String) =
+        update(context) { keys ->
+            keys.pgpony.firstOrNull { it.fingerprint.equals(fingerprint, ignoreCase = true) }
+                ?.let { throw DuplicateKeyException(it.name) }
+            keys.copy(pgpony = keys.pgpony + PgponyKeyEntry(newId(), name, fingerprint, System.currentTimeMillis()))
+        }
+
+    suspend fun removePgpony(context: Context, id: String) =
+        update(context) { keys -> keys.copy(pgpony = keys.pgpony.filterNot { it.id == id }) }
 
     suspend fun removeMine(context: Context, id: String) =
         update(context) { keys -> keys.copy(mine = keys.mine.filterNot { it.id == id }) }

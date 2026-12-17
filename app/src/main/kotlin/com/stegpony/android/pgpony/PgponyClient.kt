@@ -35,6 +35,12 @@ sealed class PgponyException(message: String) : Exception(message) {
 
     /** An error reply. [reason] is the contract's ERROR_REASON, when PGPony gave one. */
     class Refused(val reason: String?) : PgponyException("PGPony refused: ${reason ?: "no reason given"}")
+
+    /** PGPony answered ENCRYPT with an error: the key can't be encrypted to. */
+    class EncryptFailed : PgponyException("PGPony could not encrypt")
+
+    /** PGPony answered DECRYPT_VERIFY with an error: no key for it, or not a message it can read. */
+    class DecryptFailed : PgponyException("PGPony could not decrypt")
 }
 
 /** What PGPony answered. */
@@ -92,7 +98,24 @@ object PgponyClient {
      * its end of the pipe when the call returns, whatever the answer, so the
      * read always ends. More than [PgponyContract.MAX_KEY_BYTES] is refused.
      */
-    suspend fun fetch(context: Context, request: Intent): Pair<PgponyReply, ByteArray> = withService(context) { service ->
+    suspend fun fetch(context: Context, request: Intent): Pair<PgponyReply, ByteArray> =
+        pipe(context, request, null, PgponyContract.MAX_KEY_BYTES)
+
+    /**
+     * Sends [request] for an action that reads [input] and writes its answer
+     * (ENCRYPT, DECRYPT_VERIFY), and returns the reply with the bytes written.
+     * When PGPony answers with a screen to start first, it has read nothing:
+     * the same input is sent again with the next call.
+     */
+    suspend fun exchange(context: Context, request: Intent, input: ByteArray): Pair<PgponyReply, ByteArray> =
+        pipe(context, request, input, PgponyContract.MAX_MESSAGE_BYTES)
+
+    private suspend fun pipe(
+        context: Context,
+        request: Intent,
+        input: ByteArray?,
+        maxBytes: Int,
+    ): Pair<PgponyReply, ByteArray> = withService(context) { service ->
         val pipeId = Random.nextInt(1, Int.MAX_VALUE)
         val readEnd = service.createOutputPipe(pipeId) ?: throw PgponyException.Unreachable()
         val bytes = ByteArrayOutputStream()
@@ -100,12 +123,12 @@ object PgponyClient {
         // Read while PGPony writes: a pipe holds only so much before the writer waits.
         val reader = thread(name = "pgpony-read", isDaemon = true) {
             try {
-                ParcelFileDescriptor.AutoCloseInputStream(readEnd).use { input ->
+                ParcelFileDescriptor.AutoCloseInputStream(readEnd).use { stream ->
                     val buffer = ByteArray(8192)
                     while (true) {
-                        val n = input.read(buffer)
+                        val n = stream.read(buffer)
                         if (n < 0) break
-                        if (bytes.size() + n > PgponyContract.MAX_KEY_BYTES) {
+                        if (bytes.size() + n > maxBytes) {
                             tooLarge = true
                             break
                         }
@@ -116,15 +139,45 @@ object PgponyClient {
                 // A broken pipe reads as whatever arrived; the reply says what happened.
             }
         }
+        // The input goes in through a pipe of our own, written on its own
+        // thread: a pipe holds only so much, and PGPony reads while it works.
+        val inputPipe = if (input != null) {
+            try {
+                ParcelFileDescriptor.createPipe()
+            } catch (e: IOException) {
+                runCatching { readEnd.close() }
+                throw PgponyException.Unreachable()
+            }
+        } else {
+            null
+        }
+        val writer = if (input != null && inputPipe != null) {
+            val writeEnd = inputPipe[1]
+            thread(name = "pgpony-write", isDaemon = true) {
+                try {
+                    ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { it.write(input) }
+                } catch (e: IOException) {
+                    // PGPony stopped reading: it answered early, with an error
+                    // or a screen to start. The reply says which.
+                }
+            }
+        } else {
+            null
+        }
         val reply = try {
-            service.execute(request, null, pipeId) ?: throw PgponyException.Unreachable()
+            service.execute(request, inputPipe?.get(0), pipeId) ?: throw PgponyException.Unreachable()
         } catch (e: Exception) {
             // The call never reached PGPony, so nobody will close the other end.
             runCatching { readEnd.close() }
             throw e
+        } finally {
+            // PGPony has its own copy of the read end. Closing ours lets a
+            // writer that is still waiting see that nobody reads any more.
+            runCatching { inputPipe?.get(0)?.close() }
         }
         reply.setExtrasClassLoader(OpenPgpError::class.java.classLoader)
         reader.join(READ_TIMEOUT_MS)
+        writer?.join(READ_TIMEOUT_MS)
         if (tooLarge || reader.isAlive) throw PgponyException.BadReply()
         classify(reply) to bytes.toByteArray()
     }

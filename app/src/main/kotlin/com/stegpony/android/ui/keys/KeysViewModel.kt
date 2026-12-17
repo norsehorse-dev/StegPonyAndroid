@@ -1,6 +1,10 @@
 package com.stegpony.android.ui.keys
 
+import android.app.Activity
 import android.app.Application
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,8 +22,18 @@ import com.stegpony.android.keys.DuplicateKeyException
 import com.stegpony.android.keys.KeySource
 import com.stegpony.android.keys.Keyring
 import com.stegpony.android.keys.MyKey
+import com.stegpony.android.keys.PgponyKeyEntry
+import com.stegpony.android.pgpony.KeyPick
+import com.stegpony.android.pgpony.PgponyClient
+import com.stegpony.android.pgpony.PgponyDeclined
+import com.stegpony.android.pgpony.PgponyException
+import com.stegpony.android.pgpony.PgponyOpenPgp
+import com.stegpony.android.pgpony.pgponyErrorMessage
 import com.stegpony.android.ui.common.errorMessage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.stegpony_ffi.StegException
@@ -47,6 +61,7 @@ class PendingPgp(val bytes: ByteArray, val error: String? = null)
 sealed interface PendingDelete {
     data class Mine(val key: MyKey) : PendingDelete
     data class Other(val contact: Contact) : PendingDelete
+    data class InPgpony(val key: PgponyKeyEntry) : PendingDelete
 }
 
 class KeysViewModel(app: Application) : AndroidViewModel(app) {
@@ -213,8 +228,94 @@ class KeysViewModel(app: Application) : AndroidViewModel(app) {
             when (target) {
                 is PendingDelete.Mine -> Keyring.removeMine(context, target.key.id)
                 is PendingDelete.Other -> Keyring.removeContact(context, target.contact.id)
+                is PendingDelete.InPgpony -> Keyring.removePgpony(context, target.key.id)
             }
         }
+    }
+
+    // ── Keys that live in PGPony ─────────────────────────────────────────
+    //
+    // A message hidden for an OpenPGP key is found from the key's fingerprint
+    // (FORMAT.md 3.4). PGPony's provider has no way to list your own keys, so
+    // you pick yours once in its key list and the fingerprint is kept here.
+
+    /** A PGPony screen for the page to start. Cleared by [pgponyLaunched]. */
+    var pgponyLaunch by mutableStateOf<PendingIntent?>(null)
+        private set
+
+    /** PGPony is being asked, or one of its screens is up. */
+    var pgponyWaiting by mutableStateOf(false)
+        private set
+    private var pgponyAnswer: CompletableDeferred<Intent?>? = null
+    private var pgponyJob: Job? = null
+
+    fun pgponyInstalled(context: Context): Boolean = PgponyClient.isInstalled(context)
+
+    private suspend fun showPgpony(pending: PendingIntent): Intent? {
+        val answer = CompletableDeferred<Intent?>()
+        pgponyAnswer = answer
+        pgponyLaunch = pending
+        try {
+            return answer.await()
+        } finally {
+            pgponyAnswer = null
+        }
+    }
+
+    /** Opens PGPony's key list and keeps the picked key's fingerprint. */
+    fun addFromPgpony() {
+        if (busy || pgponyWaiting) return
+        errorText = null
+        notice = null
+        pgponyWaiting = true
+        pgponyJob = viewModelScope.launch {
+            try {
+                when (val pick = PgponyOpenPgp.pickKey(getApplication<Application>(), ::showPgpony)) {
+                    is KeyPick.Picked -> {
+                        val name = pick.key.userId.takeIf { it.isNotBlank() }?.let { displayName(it) }
+                            ?: context.getString(R.string.pgp_key_label)
+                        Keyring.addPgpony(context, name, pick.key.fingerprint)
+                        notice = context.getString(R.string.pgpony_key_added)
+                    }
+                    KeyPick.None -> errorText = context.getString(R.string.pgpony_pick_none)
+                    KeyPick.Several -> errorText = context.getString(R.string.pgpony_pick_one)
+                    KeyPick.TooOld -> errorText = context.getString(R.string.pgpony_too_old_pick)
+                    KeyPick.NotGiven -> errorText = context.getString(R.string.pgpony_key_not_given)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: PgponyDeclined) {
+                // A PGPony screen was closed: the user changed their mind.
+            } catch (e: DuplicateKeyException) {
+                errorText = context.getString(R.string.key_duplicate, e.existingName)
+            } catch (e: PgponyException) {
+                errorText = pgponyErrorMessage(context, e)
+            } catch (e: Throwable) {
+                errorText = errorMessage(context, e)
+            } finally {
+                pgponyWaiting = false
+                pgponyLaunch = null
+            }
+        }
+    }
+
+    /** The page has started the screen in [pgponyLaunch]. */
+    fun pgponyLaunched() {
+        pgponyLaunch = null
+    }
+
+    fun pgponyLaunchFailed() {
+        pgponyAnswer?.completeExceptionally(PgponyException.Unreachable())
+    }
+
+    fun pgponyResult(resultCode: Int, data: Intent?) {
+        val answer = pgponyAnswer ?: return
+        if (resultCode == Activity.RESULT_OK) answer.complete(data) else answer.completeExceptionally(PgponyDeclined())
+    }
+
+    /** Stops waiting for PGPony. */
+    fun cancelPgpony() {
+        pgponyJob?.cancel()
     }
 
     var confirmReset by mutableStateOf(false)

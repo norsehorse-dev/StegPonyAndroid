@@ -96,7 +96,9 @@ private fun LookPage(vm: RevealViewModel, nothingFound: Boolean) {
     // Set here, not by the caller, so the title and arrow of the found page never outlive it.
     ScreenTitle(stringResource(R.string.tab_reveal))
     val context = LocalContext.current
-    val myKeyCount = (Keyring.state.collectAsState().value as? KeyringState.Ready)?.keys?.softwareKeys?.size ?: 0
+    // Your own keys and the keys known to live in PGPony: all are tried when no passphrase is typed.
+    val myKeyCount = (Keyring.state.collectAsState().value as? KeyringState.Ready)?.keys
+        ?.let { it.softwareKeys.size + it.pgpony.size } ?: 0
     val hardwareKeysUsable = remember(context) { canUseHardwareKeys(context) }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(vm::open)
@@ -383,8 +385,21 @@ private fun FoundPage(vm: RevealViewModel, payload: Payload) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // An armored OpenPGP message hidden by hand: PGPony can open it from here.
+                    if (vm.canDecryptFound(context)) {
+                        OutlinedButton(
+                            shape = ControlShape,
+                            onClick = vm::decryptFound,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
+                            Text(stringResource(R.string.decrypt_with_pgpony), Modifier.padding(start = 8.dp))
+                        }
+                    }
                 }
             }
+            // Never shown as it is: the view model hands it to PGPony, or shows it as a file.
+            is Payload.OpenPgp -> Unit
             is Payload.File -> {
                 val mime = payload.mime.ifBlank { "application/octet-stream" }
                 Panel {

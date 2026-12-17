@@ -1,5 +1,9 @@
 package com.stegpony.android.ui.keys
 
+import com.stegpony.android.keys.PgponyKeyEntry
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.result.IntentSenderRequest
 import android.content.ClipData
 import com.stegpony.android.i18n.LanguageManager
 import com.stegpony.android.ui.common.ControlShape
@@ -95,6 +99,22 @@ fun KeysScreen(vm: KeysViewModel) {
     val importMine = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(vm::importMine)
     }
+    // PGPony's own screens (its consent, its key list) are started from here and answer here.
+    val pgponyInstalled = remember(context) { vm.pgponyInstalled(context) }
+    val pgponyScreen = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        vm.pgponyResult(result.resultCode, result.data)
+    }
+    val pgponyLaunch = vm.pgponyLaunch
+    LaunchedEffect(pgponyLaunch) {
+        if (pgponyLaunch != null) {
+            try {
+                pgponyScreen.launch(IntentSenderRequest.Builder(pgponyLaunch.intentSender).build())
+                vm.pgponyLaunched()
+            } catch (e: Exception) {
+                vm.pgponyLaunchFailed()
+            }
+        }
+    }
 
     Column(
         Modifier
@@ -174,6 +194,40 @@ fun KeysScreen(vm: KeysViewModel) {
                     OutlinedButton(shape = ControlShape, onClick = vm::startContact, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.PersonAdd, contentDescription = null)
                         Text(stringResource(R.string.add_contact), Modifier.padding(start = 8.dp))
+                    }
+                }
+
+                // Your keys that live in PGPony, kept by fingerprint so Reveal
+                // can find what was hidden for them. PGPony does the decrypting.
+                if (pgponyInstalled || s.keys.pgpony.isNotEmpty()) {
+                    Section(stringResource(R.string.pgpony_keys_title)) {
+                        s.keys.pgpony.forEachIndexed { i, k ->
+                            if (i > 0) ListDivider()
+                            PgponyKeyRow(k, onDelete = { vm.pendingDelete = PendingDelete.InPgpony(k) })
+                        }
+                        if (pgponyInstalled) {
+                            OutlinedButton(
+                                shape = ControlShape,
+                                onClick = vm::addFromPgpony,
+                                enabled = !vm.busy && !vm.pgponyWaiting,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
+                                Text(stringResource(R.string.add_pgpony_key), Modifier.padding(start = 8.dp))
+                            }
+                        }
+                        if (vm.pgponyWaiting) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text(stringResource(R.string.pgpony_waiting), style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = vm::cancelPgpony) { Text(stringResource(R.string.pgpony_stop_waiting)) }
+                        }
+                        Text(
+                            stringResource(R.string.pgpony_keys_about),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -282,6 +336,8 @@ fun KeysScreen(vm: KeysViewModel) {
                 )
             is PendingDelete.Other -> stringResource(R.string.delete_contact_title, target.contact.name) to
                 stringResource(R.string.delete_contact_body)
+            is PendingDelete.InPgpony -> stringResource(R.string.delete_contact_title, target.key.name) to
+                stringResource(R.string.delete_pgpony_key_body)
         }
         AlertDialog(
             onDismissRequest = { vm.pendingDelete = null },
@@ -379,6 +435,18 @@ private fun ContactRow(c: Contact, onDelete: () -> Unit) {
             }
         }
         IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, stringResource(R.string.delete_named, c.name)) }
+    }
+}
+
+@Composable
+private fun PgponyKeyRow(k: PgponyKeyEntry, onDelete: () -> Unit) {
+    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Avatar(k.name, mine = true)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(k.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(groupFingerprint(k.fingerprint), style = MaterialTheme.typography.bodySmall, fontFamily = KeyMono)
+        }
+        IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, stringResource(R.string.delete_named, k.name)) }
     }
 }
 

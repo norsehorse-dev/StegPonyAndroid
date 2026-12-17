@@ -1,5 +1,7 @@
 package com.stegpony.android.ui.hide
 
+import com.stegpony.android.ui.theme.KeyMono
+import com.stegpony.android.ui.keys.groupFingerprint
 import android.content.Intent
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
@@ -471,6 +473,7 @@ private fun KeyStep(vm: HideViewModel) {
     val pickDecoyFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(vm::pickDecoyFile)
     }
+    val pgponyInstalled = remember(context) { vm.pgponyInstalled(context) }
     Section(stringResource(R.string.hide_key_title)) {
         Column(Modifier.selectableGroup()) {
             RadioRow(
@@ -485,10 +488,26 @@ private fun KeyStep(vm: HideViewModel) {
             RadioRow(
                 label = stringResource(R.string.key_recipient),
                 selected = vm.keyKind == KeyKind.Recipient,
-                onSelect = { vm.keyKind = KeyKind.Recipient },
+                onSelect = {
+                    // PGPony's screens answer to the choice they were started under.
+                    if (vm.keyKind == KeyKind.PgponyKey) vm.cancelPgpony()
+                    vm.keyKind = KeyKind.Recipient
+                },
             )
+            // Any key PGPony holds, whatever its kind: PGPony does the encrypting.
+            if (pgponyInstalled || vm.keyKind == KeyKind.PgponyKey) {
+                RadioRow(
+                    label = stringResource(R.string.key_pgpony),
+                    selected = vm.keyKind == KeyKind.PgponyKey,
+                    onSelect = {
+                        if (vm.keyKind != KeyKind.PgponyKey) vm.cancelPgpony()
+                        vm.keyKind = KeyKind.PgponyKey
+                    },
+                )
+            }
         }
         when (vm.keyKind) {
+            KeyKind.PgponyKey -> PgponyKeySection(vm)
             KeyKind.Passphrase -> {
                 PassphraseField(vm.passphrase, { vm.passphrase = it }, stringResource(R.string.passphrase_label))
                 PassphraseField(
@@ -580,7 +599,8 @@ private fun KeyStep(vm: HideViewModel) {
         }
     }
 
-    Section(stringResource(R.string.hide_decoy_title)) {
+    // No decoy beside a message PGPony encrypts (1.4.0): the section is left out.
+    if (vm.keyKind != KeyKind.PgponyKey) Section(stringResource(R.string.hide_decoy_title)) {
         SwitchRow(
             title = stringResource(R.string.decoy_add),
             about = stringResource(R.string.decoy_about),
@@ -708,6 +728,69 @@ private fun PickFromPgpony(vm: HideViewModel) {
     }
 }
 
+/**
+ * Choosing a key in PGPony to encrypt the message for. PGPony's screens (its
+ * consent on first use, its public key picker) are started from here and
+ * answer here, and so does the encrypting when the step is left.
+ */
+@Composable
+private fun PgponyKeySection(vm: HideViewModel) {
+    val pgponyScreen = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        vm.pgponyResult(result.resultCode, result.data)
+    }
+    val launch = vm.pgponyLaunch
+    LaunchedEffect(launch) {
+        if (launch != null) {
+            try {
+                pgponyScreen.launch(IntentSenderRequest.Builder(launch.intentSender).build())
+                vm.pgponyLaunched()
+            } catch (e: Exception) {
+                vm.pgponyLaunchFailed()
+            }
+        }
+    }
+    val key = vm.pgponyKey
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (key != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(key.name, style = MaterialTheme.typography.bodyLarge)
+                Text(groupFingerprint(key.fingerprint), style = MaterialTheme.typography.bodySmall, fontFamily = KeyMono)
+            }
+        }
+        OutlinedButton(
+            shape = ControlShape,
+            onClick = vm::choosePgponyKey,
+            enabled = !vm.pgponyBusy && !vm.busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
+            Text(
+                stringResource(if (key == null) R.string.pgpony_key_choose else R.string.pgpony_key_change),
+                Modifier.padding(start = 8.dp),
+            )
+        }
+        if (vm.pgponyBusy) {
+            // PGPony's screen is normally on top. If it never came up, or was
+            // left without an answer, this is the way back.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(stringResource(R.string.pgpony_waiting), style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = vm::cancelPgpony) { Text(stringResource(R.string.pgpony_stop_waiting)) }
+        }
+        Text(
+            stringResource(R.string.pgpony_key_about),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(R.string.pgpony_key_visible),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Composable
 private fun ReviewStep(vm: HideViewModel) {
     val cover = vm.cover
@@ -743,6 +826,7 @@ private fun ReviewStep(vm: HideViewModel) {
                 when (vm.keyKind) {
                     KeyKind.Passphrase -> stringResource(R.string.key_passphrase)
                     KeyKind.Recipient -> vm.recipientSummary
+                    KeyKind.PgponyKey -> stringResource(R.string.review_pgpony_key, vm.pgponyKey?.name.orEmpty())
                 },
             )
             ListDivider()
@@ -758,6 +842,13 @@ private fun ReviewStep(vm: HideViewModel) {
             )
         }
         SizeNote(vm)
+        if (vm.keyKind == KeyKind.PgponyKey) {
+            Text(
+                stringResource(R.string.pgpony_key_visible),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 
     if (vm.carrier == Carrier.Image && cover != null && vm.mode == ImageMode.JPEG) {

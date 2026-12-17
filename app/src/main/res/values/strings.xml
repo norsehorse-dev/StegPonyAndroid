@@ -417,4 +417,24 @@
     <string name="onboarding_protect_body">These slow down a casual look at your phone. You can change them later in Settings.</string>
     <string name="onboarding_limits_title">Know the limits</string>
     <string name="onboarding_limits_body">Hiding lowers the odds of being noticed; it doesn\'t make them zero. StegPony hides what you send, not that you sent it.\n\nRead Help in Settings before relying on it.</string>
+
+    <!-- 1.4.0: a message PGPony encrypts for one of its keys -->
+    <string name="key_pgpony">A key in PGPony</string>
+    <string name="pgpony_key_choose">Choose a key in PGPony</string>
+    <string name="pgpony_key_change">Choose a different key</string>
+    <string name="pgpony_key_about">PGPony encrypts the message for this key and StegPony hides the result. It works with any key PGPony can encrypt to, and there is no passphrase to share. A decoy can\'t be added.</string>
+    <string name="pgpony_key_visible">Anyone who has this public key can tell that a message for it is hidden here. They can\'t read it.</string>
+    <string name="need_pgpony_key">Choose a key in PGPony.</string>
+    <string name="review_pgpony_key">%1$s, encrypted by PGPony</string>
+    <string name="openpgp_does_not_fit">Once PGPony has encrypted it, the message no longer fits in this image. Use a larger photo or a shorter message.</string>
+    <string name="pgpony_encrypt_failed">PGPony couldn\'t encrypt for that key. It may be expired, revoked or marked Don\'t use. Check the key in PGPony.</string>
+    <string name="pgpony_decrypt_failed">PGPony couldn\'t decrypt the message. It may not have the secret key for it.</string>
+    <string name="openpgp_needs_pgpony">This was encrypted with PGPony. Install PGPony to read it here, or save it and decrypt it somewhere else.</string>
+    <string name="openpgp_not_decrypted">Not decrypted. You can save the encrypted message, or reveal again to retry.</string>
+    <string name="decrypt_with_pgpony">Decrypt with PGPony</string>
+    <string name="pgpony_keys_title">Keys in PGPony</string>
+    <string name="pgpony_keys_about">Add your own key from PGPony so Reveal can find messages hidden for it. Only its fingerprint is kept here; PGPony does the decrypting.</string>
+    <string name="add_pgpony_key">Add a key from PGPony</string>
+    <string name="pgpony_key_added">Key added.</string>
+    <string name="delete_pgpony_key_body">Reveal will no longer look for messages hidden for this key. The key stays in PGPony.</string>
 </resources>

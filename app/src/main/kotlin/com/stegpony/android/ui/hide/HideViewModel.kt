@@ -23,8 +23,11 @@ import com.stegpony.android.keys.DuplicateKeyException
 import com.stegpony.android.keys.Keyring
 import com.stegpony.android.keys.PassphraseGenerator
 import com.stegpony.android.pgpony.PgponyClient
+import com.stegpony.android.pgpony.KeyPick
 import com.stegpony.android.pgpony.PgponyContract
+import com.stegpony.android.pgpony.PgponyDeclined
 import com.stegpony.android.pgpony.PgponyException
+import com.stegpony.android.pgpony.PgponyOpenPgp
 import com.stegpony.android.pgpony.PgponyPick
 import com.stegpony.android.pgpony.PgponyReply
 import com.stegpony.android.pgpony.PickAnswer
@@ -35,6 +38,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.stegpony.android.ui.common.Previews
 import com.stegpony.android.ui.common.errorMessage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -53,6 +57,7 @@ import uniffi.stegpony_ffi.TextFit
 import uniffi.stegpony_ffi.TextMode
 import uniffi.stegpony_ffi.filePayloadLen
 import uniffi.stegpony_ffi.hideText
+import uniffi.stegpony_ffi.openpgpPayloadLen
 import uniffi.stegpony_ffi.parseRecipient
 import uniffi.stegpony_ffi.pgpPublicKey
 import uniffi.stegpony_ffi.textFit
@@ -65,10 +70,23 @@ enum class HideStep { Cover, Payload, Key, Review, Done }
 enum class Carrier { Image, Text }
 
 enum class PayloadKind { Text, File }
-enum class KeyKind { Passphrase, Recipient }
+enum class KeyKind {
+    Passphrase,
+    Recipient,
+
+    /**
+     * A key that lives in PGPony, of any algorithm (1.4.0). PGPony encrypts
+     * the message for it and the OpenPGP message is what gets hidden, placed
+     * by the key's fingerprint (FORMAT.md 3.4).
+     */
+    PgponyKey,
+}
 
 /** What the decoy is: a message typed here, or a file. */
 enum class DecoyKind { Text, File }
+
+/** The key picked in PGPony to encrypt this message for. */
+data class PgponyKeyChoice(val keyId: Long, val name: String, val fingerprint: String)
 
 /** A public key picked in PGPony for this hide. It is not in the keyring unless the user saves it. */
 data class PgponyRecipient(val name: String, val recipient: String, val fingerprint: String?)
@@ -205,6 +223,9 @@ class HideViewModel(app: Application) : AndroidViewModel(app) {
                 endPgpony(pgponyErrorMessage(context, e))
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: PgponyDeclined) {
+                // A PGPony screen was closed: the user changed their mind.
+                endPgpony()
             } catch (e: Throwable) {
                 endPgpony(errorMessage(context, e))
             }
@@ -216,6 +237,101 @@ class HideViewModel(app: Application) : AndroidViewModel(app) {
         pgponyLaunch = null
         afterPgpony = null
         if (message != null) errorText = message
+    }
+
+    // ── A message PGPony encrypts for one of its keys ────────────────────
+    //
+    // The key is picked in PGPony, PGPony encrypts for it, and the OpenPGP
+    // message is hidden where the key's fingerprint says (FORMAT.md 3.4). The
+    // key can be of any kind PGPony encrypts to; StegPony does no public-key
+    // work with it and there is no passphrase to share.
+
+    /** The key the message is encrypted for when [keyKind] is [KeyKind.PgponyKey]. */
+    var pgponyKey by mutableStateOf<PgponyKeyChoice?>(null)
+        private set
+
+    /**
+     * What PGPony made of the message for [pgponyKey]. Made when the key step
+     * is left and dropped on the way back, so it is only ever there on Review.
+     */
+    private var pgponyMessage by mutableStateOf<ByteArray?>(null)
+
+    /** A PGPony screen one of the steps below is waiting on. */
+    private var pgponyAnswer: CompletableDeferred<Intent?>? = null
+
+    /** Hands a PGPony screen to the page and waits for its answer. */
+    private suspend fun showPgpony(pending: PendingIntent): Intent? {
+        val answer = CompletableDeferred<Intent?>()
+        pgponyAnswer = answer
+        pgponyLaunch = pending
+        try {
+            return answer.await()
+        } finally {
+            pgponyAnswer = null
+        }
+    }
+
+    /** Opens PGPony's key list to choose who the message is encrypted for. */
+    fun choosePgponyKey() {
+        if (busy || pgponyBusy) return
+        errorText = null
+        runPgpony {
+            when (val pick = PgponyOpenPgp.pickKey(getApplication<Application>(), ::showPgpony)) {
+                is KeyPick.Picked -> {
+                    val name = pick.key.userId.takeIf { it.isNotBlank() }?.let { KeysViewModel.displayName(it) }
+                        ?: context.getString(R.string.pgp_key_label)
+                    pgponyKey = PgponyKeyChoice(pick.key.keyId, name, pick.key.fingerprint)
+                    pgponyMessage = null
+                    keyKind = KeyKind.PgponyKey
+                    endPgpony()
+                }
+                KeyPick.None -> endPgpony(context.getString(R.string.pgpony_pick_none))
+                KeyPick.Several -> endPgpony(context.getString(R.string.pgpony_pick_one))
+                KeyPick.TooOld -> endPgpony(context.getString(R.string.pgpony_too_old_pick))
+                KeyPick.NotGiven -> endPgpony(context.getString(R.string.pgpony_key_not_given))
+            }
+        }
+    }
+
+    /**
+     * Leaving the key step with a PGPony key: PGPony encrypts now, so Review
+     * shows the size that will really be hidden. An OpenPGP message is far
+     * larger than what was typed, and may no longer fit.
+     */
+    private fun encryptWithPgpony() {
+        val key = pgponyKey ?: return
+        errorText = null
+        // No decoy beside a PGPony message in 1.4.0.
+        decoyOn = false
+        runPgpony {
+            val name: String?
+            val plain: ByteArray
+            when (payloadKind) {
+                PayloadKind.Text -> {
+                    name = null
+                    plain = text.toByteArray(Charsets.UTF_8)
+                }
+                PayloadKind.File -> {
+                    val f = file ?: throw IllegalStateException("no file")
+                    name = f.name
+                    plain = withContext(Dispatchers.IO) { Files.readBytes(context, f.uri, Files.MAX_PAYLOAD_BYTES) }
+                }
+            }
+            val message = PgponyOpenPgp.encrypt(getApplication<Application>(), key.keyId, plain, name, ::showPgpony)
+            pgponyMessage = message
+            val fits = if (carrier == Carrier.Image) fit?.fits == true else textFit?.fits == true
+            if (fits) {
+                endPgpony()
+                step = HideStep.Review
+            } else {
+                pgponyMessage = null
+                endPgpony(
+                    context.getString(
+                        if (carrier == Carrier.Image) R.string.openpgp_does_not_fit else R.string.error_text_too_long,
+                    ),
+                )
+            }
+        }
     }
 
     /**
@@ -293,11 +409,19 @@ class HideViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The screen could not be started at all. */
     fun pgponyLaunchFailed() {
+        pgponyAnswer?.let {
+            it.completeExceptionally(PgponyException.Unreachable())
+            return
+        }
         endPgpony(context.getString(R.string.pgpony_unreachable))
     }
 
     /** A PGPony screen closed. Anything but OK ends the pick, with nothing said: the user changed their mind. */
     fun pgponyResult(resultCode: Int, data: Intent?) {
+        pgponyAnswer?.let {
+            if (resultCode == Activity.RESULT_OK) it.complete(data) else it.completeExceptionally(PgponyDeclined())
+            return
+        }
         val then = afterPgpony ?: return
         afterPgpony = null
         if (resultCode != Activity.RESULT_OK) {
@@ -399,6 +523,7 @@ class HideViewModel(app: Application) : AndroidViewModel(app) {
     private fun framedLen(p: Payload): Long = when (p) {
         is Payload.Text -> textPayloadLen(p.text).toLong()
         is Payload.File -> filePayloadLen(p.name, p.mime, p.data.size.toULong()).toLong()
+        is Payload.OpenPgp -> openpgpPayloadLen(p.data.size.toULong()).toLong()
     }
 
     private val needDecoy: Int
@@ -549,8 +674,17 @@ class HideViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The payload's size as the core counts it, or null when there is nothing to hide yet. */
+    /**
+     * The payload's size as the core counts it, or null when there is nothing
+     * to hide yet. Once PGPony has encrypted the message, its size is the
+     * OpenPGP message's.
+     */
     val payloadLen: Long?
+        get() = pgponyMessage?.takeIf { keyKind == KeyKind.PgponyKey }
+            ?.let { openpgpPayloadLen(it.size.toULong()).toLong() }
+            ?: plainPayloadLen
+
+    private val plainPayloadLen: Long?
         get() = when (payloadKind) {
             PayloadKind.Text -> if (text.isEmpty()) null else textPayloadLen(text).toLong()
             PayloadKind.File -> file?.let {
@@ -605,6 +739,7 @@ class HideViewModel(app: Application) : AndroidViewModel(app) {
             keyKind == KeyKind.Passphrase && passphrase.isEmpty() -> R.string.need_passphrase
             keyKind == KeyKind.Passphrase && passphrase != passphraseAgain -> R.string.passphrases_differ
             keyKind == KeyKind.Recipient && effectiveRecipient.isEmpty() -> R.string.need_recipient
+            keyKind == KeyKind.PgponyKey && (pgponyKey == null || pgponyMessage == null) -> R.string.need_pgpony_key
             decoyOn && decoyLen == null -> needDecoy
             decoyOn && decoyTooShort -> R.string.need_longer_decoy
             decoyOn && decoyPassphrase.isEmpty() -> R.string.need_decoy_passphrase
@@ -627,8 +762,12 @@ class HideViewModel(app: Application) : AndroidViewModel(app) {
                 val secret = when (keyKind) {
                     KeyKind.Passphrase -> HideSecret.Passphrase(passphrase)
                     KeyKind.Recipient -> HideSecret.Recipient(parseRecipient(effectiveRecipient))
+                    KeyKind.PgponyKey -> HideSecret.PgpKey(pgponyKey?.fingerprint ?: throw IllegalStateException("no key"))
                 }
-                val payload = when (payloadKind) {
+                // For a PGPony key the payload is the message PGPony encrypted on the way to Review.
+                val encrypted = pgponyMessage?.takeIf { keyKind == KeyKind.PgponyKey }
+                if (keyKind == KeyKind.PgponyKey && encrypted == null) throw IllegalStateException("not encrypted")
+                val payload = if (encrypted != null) Payload.OpenPgp(encrypted) else when (payloadKind) {
                     PayloadKind.Text -> Payload.Text(text)
                     PayloadKind.File -> {
                         val f = file ?: throw IllegalStateException("no file")
@@ -748,6 +887,9 @@ class HideViewModel(app: Application) : AndroidViewModel(app) {
         acceptedShort = null
         // A key picked in PGPony was for that hide only.
         cancelPgpony()
+        pgponyKey = null
+        pgponyMessage = null
+        if (keyKind == KeyKind.PgponyKey) keyKind = KeyKind.Passphrase
         if (pickedRecipient != null && pickedRecipient == pgponyRecipient?.recipient && pgponyRecipientUnsaved) {
             pickedRecipient = null
         }
@@ -758,6 +900,8 @@ class HideViewModel(app: Application) : AndroidViewModel(app) {
     fun next() {
         // Waiting on PGPony only holds the key step, where the pick lands.
         if (busy || loading || (step == HideStep.Key && pgponyBusy) || stepBlocker(step) != null) return
+        // PGPony encrypts first; Review follows when it has, and the result fits.
+        if (step == HideStep.Key && keyKind == KeyKind.PgponyKey) return encryptWithPgpony()
         errorText = null
         step = when (step) {
             HideStep.Cover -> HideStep.Payload
@@ -771,6 +915,8 @@ class HideViewModel(app: Application) : AndroidViewModel(app) {
         if (busy) return
         // Leaving the key step gives up a pick that is still under way.
         if (pgponyBusy) cancelPgpony()
+        // The message may change before the key step is left again.
+        pgponyMessage = null
         errorText = null
         step = when (step) {
             HideStep.Payload -> HideStep.Cover
@@ -798,6 +944,7 @@ class HideViewModel(app: Application) : AndroidViewModel(app) {
             keyKind == KeyKind.Passphrase && passphrase.isEmpty() -> R.string.need_passphrase
             keyKind == KeyKind.Passphrase && passphrase != passphraseAgain -> R.string.passphrases_differ
             keyKind == KeyKind.Recipient && effectiveRecipient.isEmpty() -> R.string.need_recipient
+            keyKind == KeyKind.PgponyKey -> if (pgponyKey == null) R.string.need_pgpony_key else null
             decoyOn && decoyLen == null -> needDecoy
             decoyOn && decoyTooShort -> R.string.need_longer_decoy
             decoyOn && decoyPassphrase.isEmpty() -> R.string.need_decoy_passphrase

@@ -32,6 +32,21 @@ object PgponyContract {
     /** The most a public key read from PGPony may be. Far above any real key. */
     const val MAX_KEY_BYTES = 1 * 1024 * 1024
 
+    // Standard OpenPGP API actions, for a message PGPony encrypts or decrypts
+    // (1.4.0: hiding for any key PGPony holds).
+    const val ACTION_ENCRYPT = "org.openintents.openpgp.action.ENCRYPT"
+    const val ACTION_DECRYPT_VERIFY = "org.openintents.openpgp.action.DECRYPT_VERIFY"
+    const val EXTRA_KEY_IDS = "key_ids"
+    const val EXTRA_REQUEST_ASCII_ARMOR = "ascii_armor"
+    const val EXTRA_ORIGINAL_FILENAME = "original_filename"
+    const val RESULT_METADATA = "metadata"
+
+    /**
+     * The most a message read from PGPony may be, encrypted or decrypted.
+     * Above the largest size class (16 MiB), which is the real limit.
+     */
+    const val MAX_MESSAGE_BYTES = 24 * 1024 * 1024
+
     // PGPony's own actions.
     const val ACTION_GET_CAPABILITIES = "com.pgpony.android.action.GET_CAPABILITIES"
     const val ACTION_X25519_KEYS = "com.pgpony.android.action.X25519_KEYS"

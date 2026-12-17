@@ -14,12 +14,21 @@ class KeyringJsonTest {
             Contact("c", "Ana, ünïcode", "age1ghi", null, 3L),
             Contact("d", "PGP friend", "age1jkl", "665B7415", 4L),
         ),
+        pgpony = listOf(
+            PgponyKeyEntry("e", "Post-quantum key", "665B7415C9D6DA016DEDD4A1FDCF756153178D05", 5L),
+        ),
     )
 
     @Test
     fun roundTrip() {
         assertEquals(keys, KeyringJson.decode(KeyringJson.encode(keys)))
         assertEquals(Keys(), KeyringJson.decode(KeyringJson.encode(Keys())))
+    }
+
+    @Test
+    fun readsAKeyringFromBeforePgponyKeys() {
+        val old = """{"version":1,"mine":[],"contacts":[]}"""
+        assertEquals(Keys(), KeyringJson.decode(old))
     }
 
     @Test
