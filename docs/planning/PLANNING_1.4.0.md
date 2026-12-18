@@ -199,8 +199,14 @@ not looking again after a key is added. Nothing in the report points there,
 and that path was green on the device checks of 16 December.
 
 The tester was asked whether it happens only when the key is first added or
-also on later images. That question came from the earlier reading and does
-not bear on this one. No answer yet.
+also on later images. That question came from the earlier reading. The answer
+(17 December 2026): it happens in every case, with a key already added and
+with a key chosen during the reveal, and Reveal always has to be pressed
+afterwards. That fits this reading, where the result does not depend on
+whether the key is saved, only on which button is pressed first. It does not
+prove it: the report does not say which button was pressed first each time.
+Test build 2 settles it. If Reveal still has to be pressed twice there, the
+cause is somewhere else.
 
 Fix, written 17 December 2026 for test build 2 (1.4.0-test2, versionCode 12
 still), built and green on the device the same evening: "Use a key in PGPony"
