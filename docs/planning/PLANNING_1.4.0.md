@@ -171,6 +171,55 @@ Not in this build:
 The tester's build is a signed APK sent directly. No release candidate goes
 to GitHub: F-Droid would pick the tag up.
 
+Test build 1 went out on 16 December 2026 as 1.4.0-test1, versionCode 12
+(1.3.2 was never tagged, so 12 is above the released 1.3.1 and below what
+1.4.0 will take). It was built on the Mac with `assembleRelease` against the
+sibling core checkout, signed with the release key, and linked from the rc
+folder on stegpony.app. Nothing was pushed or tagged for it.
+
+## Tester report on the first build (17 December 2026)
+
+Passed for the tester: hiding text in an image for a key from PGPony and
+revealing it, hiding a file, and no crashes.
+
+One gap, reported as a possible quirk. On Reveal the tester got PGPony's
+"Allow key agreement?" screen, allowed it, and was told nothing was found.
+Pressing Reveal straight after found the message.
+
+Read in the code (17 December 2026, second look): that screen is PGPony's
+confirmation for `X25519_AGREE`, and StegPony only reaches it from "Use a key
+in PGPony" on the Reveal page, the 1.2.0 route (`openPgpony`,
+`revealWithPgpony`). The key picker that `addPgponyKey()` opens never shows
+it. So the tester went through "Use a key in PGPony", and that route looks
+only for a public-key envelope opened by key agreement. It never tries the
+OpenPGP key envelope (FORMAT.md 3.4), so a key mode message is not found
+there. The Reveal button tries the saved PGPony fingerprints, which is why
+the second press worked. The earlier note here put this on `addPgponyKey()`
+not looking again after a key is added. Nothing in the report points there,
+and that path was green on the device checks of 16 December.
+
+The tester was asked whether it happens only when the key is first added or
+also on later images. That question came from the earlier reading and does
+not bear on this one. No answer yet.
+
+Fix, written 17 December 2026 for test build 2 (1.4.0-test2, versionCode 12
+still), built and green on the device the same evening: "Use a key in PGPony"
+also covers key mode.
+The key list already carries each key's primary fingerprint
+(`PgponyKey.primaryFingerprint`), so `revealWithPgpony` first tries
+`RevealSecret.PgpKey` for the picked key and for the saved PGPony keys, which
+needs no confirmation from PGPony. If an OpenPGP message comes out it goes to
+`DECRYPT_VERIFY` as on the Reveal button. Only when none does, the key
+agreement goes ahead as today. To check on a device: a key mode image through
+"Use a key in PGPony" with the key saved and with no key saved, and an image
+hidden for the same key the 1.3.0 way, which must still ask for the
+agreement.
+
+Still open: whether the list behind "Use a key in PGPony" should name keys
+that have no Curve25519 subkey. Today it lists Curve25519 keys only, so a
+key mode message for an ML-KEM-only or RSA key cannot be reached from that
+button at all, only from Reveal with the key saved.
+
 ## Size
 
 Each ML-KEM-1024 recipient adds about 1.7 KB before any text. Measured on

@@ -27,7 +27,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 12
-        versionName = "1.4.0-test1"
+        versionName = "1.4.0-test2"
 
         ndk {
             // The core is built for these three ABIs only (scripts/build-core.sh);

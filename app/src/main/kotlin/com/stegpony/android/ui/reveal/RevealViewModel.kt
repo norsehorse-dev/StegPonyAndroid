@@ -536,8 +536,44 @@ class RevealViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Looks for a message hidden for an OpenPGP key (FORMAT.md 3.4) under
+     * [fingerprints]. Nothing here needs PGPony: the place comes from the
+     * fingerprint alone. What comes out is still encrypted.
+     */
+    private fun lookForKeyMode(fingerprints: List<String>): Payload.OpenPgp? {
+        if (fingerprints.isEmpty()) return null
+        val secrets = fingerprints.map { RevealSecret.PgpKey(it) }
+        val image = pgponyImage
+        val found = try {
+            if (image != null) {
+                revealImage(image, secrets, emptyList())
+            } else {
+                revealText(pgponyText.orEmpty(), secrets, emptyList()).payload
+            }
+        } catch (e: StegException) {
+            // Not an image or text this can be read from: the key agreement
+            // pass below reports it the way it always has.
+            null
+        }
+        return found as? Payload.OpenPgp
+    }
+
     private suspend fun revealWithPgpony(key: PgponyKey) {
         pgponyStep = PgponyStep.Looking
+        // A message PGPony encrypted for this key, or for a saved PGPony key,
+        // sits where the key's fingerprint says and needs no key agreement.
+        // Tried first, so "Use a key in PGPony" opens those too (1.4.0).
+        val fingerprints = PgponyKeys.keyModeFingerprints(
+            key.primaryFingerprint,
+            Keyring.current.pgpony.map { it.fingerprint },
+        )
+        val message = withContext(Dispatchers.Default) { lookForKeyMode(fingerprints) }
+        if (message != null) {
+            endPgpony()
+            finish(message)
+            return
+        }
         val recipient = recipientFromX25519(key.point)
         // First pass: which points would the core ask this key about?
         val points = withContext(Dispatchers.Default) {

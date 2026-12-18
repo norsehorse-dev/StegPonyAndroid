@@ -13,6 +13,25 @@ class PgponyKeysTest {
     private fun point(b: Int) = ByteArray(32) { b.toByte() }
 
     @Test
+    fun keyModeTriesThePickedKeyThenTheSavedOnes() {
+        assertEquals(
+            listOf(fpA, fpB),
+            PgponyKeys.keyModeFingerprints(fpA, listOf(fpB)),
+        )
+        // The picked key is often one of the saved ones, sometimes in another case.
+        assertEquals(
+            listOf(fpA),
+            PgponyKeys.keyModeFingerprints(fpA, listOf(fpA.lowercase(), "AAAA ".repeat(10))),
+        )
+    }
+
+    @Test
+    fun keyModeLeavesOutWhatIsNotAFingerprint() {
+        assertEquals(listOf(fpB), PgponyKeys.keyModeFingerprints("", listOf("", "ABCD", "Z".repeat(40), fpB)))
+        assertEquals(emptyList<String>(), PgponyKeys.keyModeFingerprints("", emptyList()))
+    }
+
+    @Test
     fun readsTheParallelArrays() {
         val keys = PgponyKeys.parse(
             subkeyFingerprints = arrayOf(fpA, fpB),

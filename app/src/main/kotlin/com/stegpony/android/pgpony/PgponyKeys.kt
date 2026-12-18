@@ -14,6 +14,21 @@ class PgponyKey(
 )
 
 object PgponyKeys {
+    private val FINGERPRINT = Regex("^(?:[0-9A-Fa-f]{40}|[0-9A-Fa-f]{64})$")
+
+    /**
+     * The primary fingerprints to try for a message hidden for an OpenPGP key
+     * (FORMAT.md 3.4) when the user reveals with [picked] from PGPony's list:
+     * that key first, then the PGPony keys saved in the keyring. Anything
+     * that is not a v4 or a v5/v6 fingerprint is left out, and so is a
+     * fingerprint already in the list, whatever its case.
+     */
+    fun keyModeFingerprints(picked: String, saved: List<String>): List<String> =
+        (listOf(picked) + saved)
+            .map { it.filterNot(Char::isWhitespace) }
+            .filter { FINGERPRINT.matches(it) }
+            .distinctBy { it.uppercase() }
+
     /**
      * The parallel arrays of an X25519_KEYS reply as a list. The fingerprints
      * and the points decide how many keys there are and must agree; a reply
