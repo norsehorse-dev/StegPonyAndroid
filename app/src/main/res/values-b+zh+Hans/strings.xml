@@ -405,4 +405,34 @@
     <string name="onboarding_protect_body">这些设置能拖慢别人对你手机的随意翻看。以后可以在“设置”中更改。</string>
     <string name="onboarding_limits_title">了解局限</string>
     <string name="onboarding_limits_body">隐藏会降低被察觉的概率，但不会让它变成零。StegPony 隐藏的是你发送的内容，而不是你发送过这件事。\n\n依赖它之前，请先阅读“设置”中的“帮助”。</string>
+
+    <!-- 1.4.0: a message PGPony encrypts for one of its keys -->
+    <string name="key_pgpony">PGPony 中的一个密钥</string>
+    <string name="pgpony_key_choose">在 PGPony 中选择密钥</string>
+    <string name="pgpony_key_change">换一个密钥</string>
+    <string name="pgpony_key_about">PGPony 为这个密钥加密消息，StegPony 再把加密结果隐藏起来。凡是 PGPony 能为其加密的密钥都可以使用，也没有需要告诉对方的口令。无法添加诱饵。</string>
+    <string name="pgpony_key_visible">任何拥有这个公钥的人，都能判断这里隐藏着一条给该密钥的消息。但他们无法读取内容。</string>
+    <string name="need_pgpony_key">请在 PGPony 中选择一个密钥。</string>
+    <string name="review_pgpony_key">%1$s，由 PGPony 加密</string>
+    <string name="openpgp_does_not_fit">经 PGPony 加密后，这张图像放不下这条消息了。请换一张更大的照片，或缩短消息。</string>
+    <string name="pgpony_encrypt_failed">PGPony 无法为这个密钥加密。它可能已过期、已吊销，或被标记为“弃用”。请在 PGPony 中检查这个密钥。</string>
+    <string name="pgpony_decrypt_failed">PGPony 无法解密这条消息。PGPony 里可能没有对应的私钥。</string>
+    <string name="openpgp_needs_pgpony">这是用 PGPony 加密的。请安装 PGPony 以便在这里读取，或者把它存储下来，到别处解密。</string>
+    <string name="openpgp_not_decrypted">未解密。你可以存储加密的消息，或再提取一次重试。</string>
+    <string name="decrypt_with_pgpony">用 PGPony 解密</string>
+    <string name="pgpony_keys_title">PGPony 中的密钥</string>
+    <string name="pgpony_keys_about">从 PGPony 添加你自己的密钥，这样“提取”就能找到为它隐藏的消息。这里只保存它的指纹；解密由 PGPony 完成。</string>
+    <string name="add_pgpony_key">从 PGPony 添加密钥</string>
+    <string name="pgpony_key_added">密钥已添加。</string>
+    <string name="delete_pgpony_key_body">“提取”将不再查找为这个密钥隐藏的消息。密钥仍保留在 PGPony 中。</string>
+    <string name="reveal_add_pgpony_about">如果这是为你保存在 PGPony 里的某个密钥隐藏的，请添加那个密钥，StegPony 会重新查找。</string>
+    <string name="signature_verified">由 %1$s 签名。签名有效，且该密钥在 PGPony 中已验证。</string>
+    <string name="signature_unverified">由 %1$s 签名。签名有效，但该密钥在 PGPony 中未验证。</string>
+    <string name="signature_key_missing">已签名，但 PGPony 没有签名者的密钥，所以没有检查签名。</string>
+    <string name="signature_invalid">签名无效。消息可能被改动过，也可能不是来自它所声称的发送者。</string>
+    <string name="signature_revoked">由 %1$s 签名，但该密钥已被吊销。</string>
+    <string name="signature_expired">由 %1$s 签名，但该密钥已过期。</string>
+    <string name="signature_not_accepted">已签名，但 PGPony 不接受这个签名。</string>
+    <string name="help_pgpony_message_title">PGPony 加密的消息</string>
+    <string name="help_pgpony_message_body">在选择密钥的步骤中选“PGPony 中的一个密钥”，PGPony（4.8.1 或更高版本）会为你在其中选定的密钥加密消息，StegPony 再把加密结果隐藏起来。凡是 PGPony 能为其加密的密钥都可以使用，包括 RSA 密钥和后量子密钥，也没有需要告诉对方的口令。\n\n要打开这样的消息，请在“密钥”界面的“PGPony 中的密钥”中添加你自己的密钥。StegPony 只保存它的指纹。在“提取”界面把口令留空：StegPony 找到消息，PGPony 负责解密，并像平常一样要求输入密钥的口令或使用硬件密钥。如果消息带有签名，PGPony 对签名的检查结果会显示在消息上方。\n\n这里的局限比使用公钥时更大：消息所在的位置只取决于密钥的指纹，而指纹是公开的。任何拥有这个公钥的人，都可以确定地判断一张图像里有给该密钥的消息，并且可以把加密的消息取出来。但他们无法读取内容。如果不能让知道这个密钥的人判断出来，请使用口令。PGPony 加密的消息无法添加诱饵。</string>
 </resources>

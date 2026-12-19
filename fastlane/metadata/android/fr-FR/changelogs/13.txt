@@ -1,0 +1,4 @@
+Nouveau : cachez un message pour n'importe quelle clé dans PGPony, y compris les clés RSA et post-quantiques. PGPony le chiffre et StegPony cache le résultat, sans phrase secrète à transmettre (PGPony 4.8.1 ou version plus récente).
+Pour en ouvrir un, ajoutez d'abord votre clé dans l'onglet Clés.
+Toute personne qui possède cette clé publique peut savoir qu'une image contient un message destiné à cette clé, mais ne peut pas le lire.
+S'installe désormais sur les téléphones ARM 32 bits.

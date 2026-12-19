@@ -1,0 +1,4 @@
+New: hide a message for any key in PGPony, including RSA and post-quantum keys. PGPony encrypts it and StegPony hides the result, with no passphrase to share (PGPony 4.8.1 or newer).
+To open one, add your key under Keys first.
+Anyone with that public key can tell an image holds a message for it, but can't read it.
+Now installs on 32-bit ARM phones.

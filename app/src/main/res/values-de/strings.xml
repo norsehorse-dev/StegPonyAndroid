@@ -415,4 +415,34 @@
     <string name="onboarding_protect_body">Diese Optionen bremsen einen beiläufigen Blick auf dein Smartphone. Du kannst sie später in den Einstellungen ändern.</string>
     <string name="onboarding_limits_title">Die Grenzen kennen</string>
     <string name="onboarding_limits_body">Verstecken senkt die Wahrscheinlichkeit, bemerkt zu werden; auf null bringt es sie nicht. StegPony versteckt, was du sendest, nicht, dass du es gesendet hast.\n\nLies die Hilfe in den Einstellungen, bevor du dich darauf verlässt.</string>
+
+    <!-- 1.4.0: a message PGPony encrypts for one of its keys -->
+    <string name="key_pgpony">Ein Schlüssel in PGPony</string>
+    <string name="pgpony_key_choose">Schlüssel in PGPony wählen</string>
+    <string name="pgpony_key_change">Anderen Schlüssel wählen</string>
+    <string name="pgpony_key_about">PGPony verschlüsselt die Nachricht für diesen Schlüssel und StegPony versteckt das Ergebnis. Das funktioniert mit jedem Schlüssel, für den PGPony verschlüsseln kann, und es muss keine Passphrase weitergegeben werden. Ein Köder kann nicht hinzugefügt werden.</string>
+    <string name="pgpony_key_visible">Wer diesen öffentlichen Schlüssel hat, kann erkennen, dass hier eine Nachricht für diesen Schlüssel versteckt ist. Lesen kann er sie nicht.</string>
+    <string name="need_pgpony_key">Wähle einen Schlüssel in PGPony.</string>
+    <string name="review_pgpony_key">%1$s, von PGPony verschlüsselt</string>
+    <string name="openpgp_does_not_fit">Nachdem PGPony sie verschlüsselt hat, passt die Nachricht nicht mehr in dieses Bild. Nimm ein größeres Foto oder eine kürzere Nachricht.</string>
+    <string name="pgpony_encrypt_failed">PGPony konnte für diesen Schlüssel nicht verschlüsseln. Er ist vielleicht abgelaufen, widerrufen oder als „Nicht verwenden“ markiert. Prüfe den Schlüssel in PGPony.</string>
+    <string name="pgpony_decrypt_failed">PGPony konnte die Nachricht nicht entschlüsseln. Möglicherweise hat es den geheimen Schlüssel dafür nicht.</string>
+    <string name="openpgp_needs_pgpony">Das wurde mit PGPony verschlüsselt. Installiere PGPony, um es hier zu lesen, oder speichere es und entschlüssele es woanders.</string>
+    <string name="openpgp_not_decrypted">Nicht entschlüsselt. Du kannst die verschlüsselte Nachricht speichern oder erneut aufdecken, um es noch einmal zu versuchen.</string>
+    <string name="decrypt_with_pgpony">Mit PGPony entschlüsseln</string>
+    <string name="pgpony_keys_title">Schlüssel in PGPony</string>
+    <string name="pgpony_keys_about">Füge deinen eigenen Schlüssel aus PGPony hinzu, damit „Aufdecken“ Nachrichten finden kann, die für ihn versteckt wurden. Hier wird nur sein Fingerabdruck gespeichert; das Entschlüsseln übernimmt PGPony.</string>
+    <string name="add_pgpony_key">Schlüssel aus PGPony hinzufügen</string>
+    <string name="pgpony_key_added">Schlüssel hinzugefügt.</string>
+    <string name="delete_pgpony_key_body">„Aufdecken“ sucht dann nicht mehr nach Nachrichten, die für diesen Schlüssel versteckt wurden. Der Schlüssel bleibt in PGPony.</string>
+    <string name="reveal_add_pgpony_about">Wenn das für einen Schlüssel versteckt wurde, den du in PGPony aufbewahrst, füge diesen Schlüssel hinzu, und StegPony sucht noch einmal.</string>
+    <string name="signature_verified">Signiert von %1$s. Die Signatur ist gültig und der Schlüssel ist in PGPony verifiziert.</string>
+    <string name="signature_unverified">Signiert von %1$s. Die Signatur ist gültig, aber der Schlüssel ist in PGPony nicht verifiziert.</string>
+    <string name="signature_key_missing">Signiert, aber PGPony hat den Schlüssel der signierenden Person nicht, daher wurde die Signatur nicht geprüft.</string>
+    <string name="signature_invalid">Die Signatur ist nicht gültig. Möglicherweise wurde die Nachricht verändert oder stammt nicht von der angegebenen Person.</string>
+    <string name="signature_revoked">Signiert von %1$s, aber dieser Schlüssel wurde widerrufen.</string>
+    <string name="signature_expired">Signiert von %1$s, aber dieser Schlüssel ist abgelaufen.</string>
+    <string name="signature_not_accepted">Signiert, aber PGPony akzeptiert die Signatur nicht.</string>
+    <string name="help_pgpony_message_title">Nachrichten, die PGPony verschlüsselt</string>
+    <string name="help_pgpony_message_body">Mit „Ein Schlüssel in PGPony“ im Schritt mit dem Schlüssel verschlüsselt PGPony (4.8.1 oder neuer) die Nachricht für einen Schlüssel, den du dort auswählst, und StegPony versteckt das Ergebnis. Das funktioniert mit jedem Schlüssel, für den PGPony verschlüsseln kann, auch mit RSA- und Post-Quanten-Schlüsseln, und es muss keine Passphrase weitergegeben werden.\n\nUm eine solche Nachricht zu öffnen, füge deinen eigenen Schlüssel unter „Schlüssel“ bei „Schlüssel in PGPony“ hinzu. StegPony speichert nur seinen Fingerabdruck. Lass unter „Aufdecken“ die Passphrase leer: StegPony findet die Nachricht und PGPony entschlüsselt sie und fragt dabei wie gewohnt nach der Passphrase des Schlüssels oder nach dem Hardware-Schlüssel. Wenn die Nachricht signiert war, steht darüber, was PGPony zur Signatur festgestellt hat.\n\nDie Grenze ist hier enger als bei einem öffentlichen Schlüssel: Wo die Nachricht liegt, hängt nur vom Fingerabdruck des Schlüssels ab, und der ist öffentlich. Wer diesen öffentlichen Schlüssel hat, kann mit Sicherheit erkennen, dass ein Bild eine Nachricht für diesen Schlüssel enthält, und kann die verschlüsselte Nachricht herausholen. Lesen kann er sie nicht. Wenn Personen, die den Schlüssel kennen, das nicht erkennen dürfen, verwende eine Passphrase. Einer Nachricht, die PGPony verschlüsselt, kann kein Köder hinzugefügt werden.</string>
 </resources>

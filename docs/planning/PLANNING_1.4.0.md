@@ -1,10 +1,9 @@
 # StegPony Android 1.4.0
 
-Status: in progress. The StegPonyCore half is written (branch `key-mode`,
-tests passing on the pinned toolchain, 16 December 2026). The first build of
-the app half compiles, passes its unit tests and passed its first device
-checks the same day (see "First build"). Starts from 1.3.2 and takes the next
-versionCode after it.
+Status: release in progress (17 December 2026). Two test builds went to the
+tester who asked for the feature, and the second was reported good. 1.4.0 is
+versionCode 13 and needs StegPonyCore 1.1.0. 1.3.2 was never tagged: its one
+change, the 32-bit ARM build (armeabi-v7a), ships in 1.4.0.
 
 ## What is in it
 
@@ -225,6 +224,28 @@ Still open: whether the list behind "Use a key in PGPony" should name keys
 that have no Curve25519 subkey. Today it lists Curve25519 keys only, so a
 key mode message for an ML-KEM-only or RSA key cannot be reached from that
 button at all, only from Reveal with the key saved.
+
+## Release (17 December 2026)
+
+Done for the release: the 28 new strings and the store changelog in German,
+Spanish, French, Brazilian Portuguese, Russian and Simplified Chinese (one
+translator and one independent reviewer per language, by machine, with the
+names of PGPony's trust levels taken from PGPony's own translations),
+`changelogs/13.txt` in all seven store languages, the README, the version.
+
+Still open after 1.4.0, each for a later release: a decoy beside a PGPony
+message; signing from StegPony; whether "Use a key in PGPony" should list
+keys with no Curve25519 subkey; a PGPony action that lists the user's own
+key fingerprints.
+
+## A user on a 32-bit phone (18 December 2026)
+
+A new user could not install 1.3.1 from F-Droid: the client says
+"Incompatible with armeabi-v7a". 1.3.1 was built for arm64-v8a and x86_64
+only. The 32-bit ARM build was added after it (commit 3ad8596) and ships
+in 1.4.0, so nothing new is needed. He was told 1.4.0 will install from
+F-Droid. Worth a look after release: that F-Droid's build of 1.4.0 does
+carry armeabi-v7a.
 
 ## Size
 

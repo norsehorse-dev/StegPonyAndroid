@@ -1,0 +1,4 @@
+Novedad: oculta un mensaje para cualquier clave de PGPony, incluidas las claves RSA y las poscuánticas. PGPony lo cifra y StegPony oculta el resultado, sin frase de contraseña que compartir (PGPony 4.8.1 o posterior).
+Para abrir uno, añade antes tu clave en Claves.
+Cualquiera que tenga esa clave pública puede saber que una imagen contiene un mensaje para ella, pero no puede leerlo.
+Ahora se instala en teléfonos ARM de 32 bits.

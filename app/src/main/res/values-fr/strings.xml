@@ -424,4 +424,34 @@
     <string name="onboarding_protect_body">Ces options ralentissent un coup d\'œil rapide à votre téléphone. Vous pourrez les modifier plus tard dans les Réglages.</string>
     <string name="onboarding_limits_title">Connaissez les limites</string>
     <string name="onboarding_limits_body">Cacher réduit le risque d\'être remarqué ; cela ne le ramène pas à zéro. StegPony cache ce que vous envoyez, pas le fait que vous l\'avez envoyé.\n\nLisez l\'Aide dans les Réglages avant de vous y fier.</string>
+
+    <!-- 1.4.0: a message PGPony encrypts for one of its keys -->
+    <string name="key_pgpony">Une clé dans PGPony</string>
+    <string name="pgpony_key_choose">Choisir une clé dans PGPony</string>
+    <string name="pgpony_key_change">Choisir une autre clé</string>
+    <string name="pgpony_key_about">PGPony chiffre le message pour cette clé et StegPony cache le résultat. Cela fonctionne avec toute clé pour laquelle PGPony peut chiffrer, et il n\'y a aucune phrase secrète à transmettre. Il n\'est pas possible d\'ajouter un leurre.</string>
+    <string name="pgpony_key_visible">Toute personne qui possède cette clé publique peut savoir qu\'un message destiné à cette clé est caché ici. Elle ne peut pas le lire.</string>
+    <string name="need_pgpony_key">Choisissez une clé dans PGPony.</string>
+    <string name="review_pgpony_key">%1$s, chiffrement par PGPony</string>
+    <string name="openpgp_does_not_fit">Une fois chiffré par PGPony, le message ne rentre plus dans cette image. Utilisez une photo plus grande ou un message plus court.</string>
+    <string name="pgpony_encrypt_failed">PGPony n\'a pas pu chiffrer pour cette clé. Elle est peut-être expirée, révoquée ou marquée « Ne pas utiliser ». Vérifiez la clé dans PGPony.</string>
+    <string name="pgpony_decrypt_failed">PGPony n\'a pas pu déchiffrer le message. Il n\'a peut-être pas la clé secrète correspondante.</string>
+    <string name="openpgp_needs_pgpony">Ce contenu a été chiffré avec PGPony. Installez PGPony pour le lire ici, ou enregistrez-le et déchiffrez-le ailleurs.</string>
+    <string name="openpgp_not_decrypted">Non déchiffré. Vous pouvez enregistrer le message chiffré, ou révéler à nouveau pour réessayer.</string>
+    <string name="decrypt_with_pgpony">Déchiffrer avec PGPony</string>
+    <string name="pgpony_keys_title">Clés dans PGPony</string>
+    <string name="pgpony_keys_about">Ajoutez votre propre clé depuis PGPony pour que « Révéler » puisse trouver les messages cachés pour elle. Seule son empreinte est conservée ici ; c\'est PGPony qui déchiffre.</string>
+    <string name="add_pgpony_key">Ajouter une clé depuis PGPony</string>
+    <string name="pgpony_key_added">Clé ajoutée.</string>
+    <string name="delete_pgpony_key_body">« Révéler » ne cherchera plus les messages cachés pour cette clé. La clé reste dans PGPony.</string>
+    <string name="reveal_add_pgpony_about">Si ce contenu a été caché pour une clé que vous conservez dans PGPony, ajoutez cette clé et StegPony cherchera à nouveau.</string>
+    <string name="signature_verified">Signé par %1$s. La signature est valide et la clé est vérifiée dans PGPony.</string>
+    <string name="signature_unverified">Signé par %1$s. La signature est valide, mais la clé n\'est pas vérifiée dans PGPony.</string>
+    <string name="signature_key_missing">Signé, mais PGPony n\'a pas la clé du signataire, la signature n\'a donc pas été contrôlée.</string>
+    <string name="signature_invalid">La signature n\'est pas valide. Le message a peut-être été modifié, ou ne vient peut-être pas de la personne indiquée.</string>
+    <string name="signature_revoked">Signé par %1$s, mais cette clé a été révoquée.</string>
+    <string name="signature_expired">Signé par %1$s, mais cette clé a expiré.</string>
+    <string name="signature_not_accepted">Signé, mais PGPony n\'accepte pas la signature.</string>
+    <string name="help_pgpony_message_title">Messages chiffrés par PGPony</string>
+    <string name="help_pgpony_message_body">Avec « Une clé dans PGPony », à l\'étape de la clé, PGPony (4.8.1 ou version plus récente) chiffre le message pour une clé que vous y choisissez et StegPony cache le résultat. Cela fonctionne avec toute clé pour laquelle PGPony peut chiffrer, y compris les clés RSA et post-quantiques, et il n\'y a aucune phrase secrète à transmettre.\n\nPour ouvrir un tel message, ajoutez votre propre clé dans « Clés », sous « Clés dans PGPony ». StegPony ne conserve que son empreinte. Dans « Révéler », laissez la phrase secrète vide : StegPony trouve le message et PGPony le déchiffre, en demandant comme d\'habitude la phrase secrète de la clé ou la clé matérielle. Si le message était signé, ce que PGPony a constaté au sujet de la signature est affiché au-dessus.\n\nLa limite est plus importante que pour une clé publique : l\'emplacement du message dépend uniquement de l\'empreinte de la clé, qui est publique. Toute personne qui possède cette clé publique peut savoir avec certitude qu\'une image contient un message destiné à cette clé, et peut en extraire le message chiffré. Elle ne peut pas le lire. Si les personnes qui connaissent la clé ne doivent pas pouvoir le savoir, utilisez une phrase secrète. Il n\'est pas possible d\'ajouter un leurre à un message chiffré par PGPony.</string>
 </resources>

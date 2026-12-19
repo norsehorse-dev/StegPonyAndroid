@@ -1,0 +1,4 @@
+Novo: oculte uma mensagem para qualquer chave do PGPony, inclusive chaves RSA e pós-quânticas. O PGPony cifra a mensagem e o StegPony oculta o resultado, sem frase-senha para compartilhar (PGPony 4.8.1 ou mais recente).
+Para abrir uma dessas, primeiro adicione sua chave em Chaves.
+Quem tiver essa chave pública consegue saber que uma imagem contém uma mensagem para essa chave, mas não consegue ler a mensagem.
+Agora pode ser instalado em celulares ARM de 32 bits.

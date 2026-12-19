@@ -1,0 +1,4 @@
+Neu: Verstecke eine Nachricht für einen beliebigen Schlüssel in PGPony, auch RSA- und Post-Quanten-Schlüssel. PGPony verschlüsselt sie und StegPony versteckt das Ergebnis, ohne dass eine Passphrase weitergegeben werden muss (PGPony 4.8.1 oder neuer).
+Zum Öffnen füge zuerst deinen Schlüssel unter „Schlüssel“ hinzu.
+Wer diesen öffentlichen Schlüssel hat, kann erkennen, dass ein Bild eine Nachricht dafür enthält, kann sie aber nicht lesen.
+Lässt sich jetzt auf 32-Bit-ARM-Smartphones installieren.

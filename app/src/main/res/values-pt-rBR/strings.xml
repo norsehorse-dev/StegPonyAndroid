@@ -424,4 +424,34 @@
     <string name="onboarding_protect_body">Estas opções atrapalham uma olhada casual no seu celular. Você pode mudá-las depois em Ajustes.</string>
     <string name="onboarding_limits_title">Conheça os limites</string>
     <string name="onboarding_limits_body">Ocultar diminui as chances de ser percebido; não as reduz a zero. O StegPony oculta o que você envia, não o fato de ter enviado.\n\nLeia a Ajuda em Ajustes antes de contar com ele.</string>
+
+    <!-- 1.4.0: a message PGPony encrypts for one of its keys -->
+    <string name="key_pgpony">Uma chave no PGPony</string>
+    <string name="pgpony_key_choose">Escolher uma chave no PGPony</string>
+    <string name="pgpony_key_change">Escolher outra chave</string>
+    <string name="pgpony_key_about">O PGPony cifra a mensagem para esta chave e o StegPony oculta o resultado. Funciona com qualquer chave para a qual o PGPony consiga cifrar, e não há frase-senha para compartilhar. Não é possível adicionar uma isca.</string>
+    <string name="pgpony_key_visible">Qualquer pessoa que tenha esta chave pública consegue saber que há uma mensagem oculta aqui para essa chave. Ela não consegue ler a mensagem.</string>
+    <string name="need_pgpony_key">Escolha uma chave no PGPony.</string>
+    <string name="review_pgpony_key">%1$s, com cifragem do PGPony</string>
+    <string name="openpgp_does_not_fit">Depois de cifrada pelo PGPony, a mensagem não cabe mais nesta imagem. Use uma foto maior ou uma mensagem mais curta.</string>
+    <string name="pgpony_encrypt_failed">O PGPony não conseguiu cifrar para essa chave. Ela pode estar expirada, revogada ou marcada como Não usar. Confira a chave no PGPony.</string>
+    <string name="pgpony_decrypt_failed">O PGPony não conseguiu decifrar a mensagem. Talvez ele não tenha a chave secreta correspondente.</string>
+    <string name="openpgp_needs_pgpony">Isto foi cifrado com o PGPony. Instale o PGPony para ler aqui, ou salve e decifre em outro lugar.</string>
+    <string name="openpgp_not_decrypted">Não decifrado. Você pode salvar a mensagem cifrada, ou revelar de novo para tentar outra vez.</string>
+    <string name="decrypt_with_pgpony">Decifrar com o PGPony</string>
+    <string name="pgpony_keys_title">Chaves no PGPony</string>
+    <string name="pgpony_keys_about">Adicione sua própria chave do PGPony para que Revelar consiga encontrar mensagens ocultadas para ela. Só a impressão digital dela fica guardada aqui; quem decifra é o PGPony.</string>
+    <string name="add_pgpony_key">Adicionar uma chave do PGPony</string>
+    <string name="pgpony_key_added">Chave adicionada.</string>
+    <string name="delete_pgpony_key_body">Revelar não vai mais procurar mensagens ocultadas para esta chave. A chave continua no PGPony.</string>
+    <string name="reveal_add_pgpony_about">Se isto foi ocultado para uma chave que você mantém no PGPony, adicione essa chave e o StegPony vai procurar de novo.</string>
+    <string name="signature_verified">Assinado por %1$s. A assinatura é válida e a chave está verificada no PGPony.</string>
+    <string name="signature_unverified">Assinado por %1$s. A assinatura é válida, mas a chave não está verificada no PGPony.</string>
+    <string name="signature_key_missing">Assinado, mas o PGPony não tem a chave de quem assinou, então a assinatura não foi conferida.</string>
+    <string name="signature_invalid">A assinatura não é válida. A mensagem pode ter sido alterada, ou pode não ser de quem diz ser.</string>
+    <string name="signature_revoked">Assinado por %1$s, mas essa chave foi revogada.</string>
+    <string name="signature_expired">Assinado por %1$s, mas essa chave expirou.</string>
+    <string name="signature_not_accepted">Assinado, mas o PGPony não aceita a assinatura.</string>
+    <string name="help_pgpony_message_title">Mensagens cifradas pelo PGPony</string>
+    <string name="help_pgpony_message_body">Com “Uma chave no PGPony” na etapa da chave, o PGPony (4.8.1 ou mais recente) cifra a mensagem para uma chave que você escolhe nele e o StegPony oculta o resultado. Funciona com qualquer chave para a qual o PGPony consiga cifrar, inclusive chaves RSA e pós-quânticas, e não há frase-senha para compartilhar.\n\nPara abrir uma mensagem dessas, adicione sua própria chave em Chaves, em “Chaves no PGPony”. O StegPony guarda só a impressão digital dela. Em Revelar, deixe a frase-senha em branco: o StegPony encontra a mensagem e o PGPony decifra, pedindo a frase-senha da chave ou a chave de hardware como de costume. Se a mensagem foi assinada, o que o PGPony constatou sobre a assinatura aparece acima da mensagem.\n\nO limite é mais forte do que o de uma chave pública: o lugar onde a mensagem fica depende só da impressão digital da chave, que é pública. Qualquer pessoa que tenha essa chave pública consegue saber com certeza que uma imagem contém uma mensagem para essa chave, e consegue extrair a mensagem cifrada. Ela não consegue ler a mensagem. Se quem conhece a chave não deve conseguir saber, use uma frase-senha. Não é possível adicionar uma isca a uma mensagem cifrada pelo PGPony.</string>
 </resources>
